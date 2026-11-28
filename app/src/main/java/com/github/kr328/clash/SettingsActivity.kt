@@ -79,8 +79,8 @@ class SettingsActivity : BaseActivity<SettingsDesign>() {
 
     // FEATURE-BACKUP: Settings entry -> choice dialog -> export (save
     // an encrypted backup file via the system file picker) or import
-    // (pick a backup file, enter its password, parse it, confirm with
-    // the profile names, then import). A cancelled picker or a
+    // (pick a backup file, enter its password, parse it, pick what to
+    // restore from a checklist, then import). A cancelled picker or a
     // cancelled confirmation leaves nothing behind.
     private suspend fun handleBackup(design: SettingsDesign) {
         when (design.showBackupChoice()) {
@@ -138,8 +138,15 @@ class SettingsActivity : BaseActivity<SettingsDesign>() {
                         design.showToast(R.string.backup_invalid_file, ToastDuration.Long)
                         return
                     }
-                    if (!design.showBackupImportConfirm(preview.manifest.profiles.map { it.name }))
-                        return
+                    // FEATURE-BACKUP-SELECTIVE: the confirm dialog is
+                    // now a checklist; only the checked rows are
+                    // restored, the rest are left exactly as they are.
+                    val items = buildBackupSelectItems(this@SettingsActivity, preview.manifest)
+                    val checked = design.showBackupImportConfirm(items.map { it.first }) ?: return
+                    val selection = BackupSelection.fromKeys(
+                        items.filterIndexed { index, _ -> checked[index] }
+                            .map { it.second }.toSet()
+                    )
                     // preview is non-null here, but a var captured by a
                     // lambda loses smart-cast, so copy it to a val first.
                     val previewToImport = preview
@@ -148,7 +155,7 @@ class SettingsActivity : BaseActivity<SettingsDesign>() {
                     // this page (or a page recreation) no longer cancels
                     // it; the runner writes the result to the store and
                     // the Settings page shows it persistently.
-                    if (!BackupImportRunner.startImport(applicationContext, previewToImport)) {
+                    if (!BackupImportRunner.startImport(applicationContext, previewToImport, selection)) {
                         design.showToast("正在导入备份，请稍候", ToastDuration.Long)
                         return
                     }

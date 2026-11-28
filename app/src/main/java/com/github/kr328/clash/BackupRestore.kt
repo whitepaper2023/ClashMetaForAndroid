@@ -5,6 +5,7 @@ import android.net.Uri
 import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.ProxySort
+import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.model.AppInfoSort
 import com.github.kr328.clash.design.model.DarkMode
 import com.github.kr328.clash.design.store.UiStore
@@ -196,6 +197,82 @@ data class ImportResult(
     // so this is reported alongside the result, not as an import error.
     val overrideFailed: Boolean = false,
 )
+
+// FEATURE-BACKUP-SELECTIVE: what the user picked in the restore
+// checklist. Profiles are picked one by one (by their backup UUID);
+// settings are picked per group. The dialog defaults to everything
+// checked, so accepting without unchecking anything reproduces the
+// old restore-everything behaviour exactly.
+enum class BackupSettingsItem {
+    BLOCKED, APP_NODES, DOMAIN_NODES, PROXY_FILTER, PASTED,
+    ACCESS, SERVICE, OVERRIDE, DISPLAY,
+}
+
+sealed interface BackupSelectKey {
+    data class Profile(val oldUuid: String) : BackupSelectKey
+    data class Setting(val item: BackupSettingsItem) : BackupSelectKey
+}
+
+data class BackupSelection(
+    val profiles: Set<String>,
+    val settings: Set<BackupSettingsItem>,
+) {
+    companion object {
+        fun fromKeys(keys: Set<BackupSelectKey>): BackupSelection {
+            val profiles = LinkedHashSet<String>()
+            val settings = LinkedHashSet<BackupSettingsItem>()
+            for (key in keys) when (key) {
+                is BackupSelectKey.Profile -> profiles.add(key.oldUuid)
+                is BackupSelectKey.Setting -> settings.add(key.item)
+            }
+            return BackupSelection(profiles, settings)
+        }
+    }
+}
+
+// One checklist row per restorable thing in the backup: a row per
+// profile (by name), one row per non-empty settings set, and one row
+// each for access control and service settings (always present), the
+// override (only when the backup carries one) and display prefs
+// (only when the backup carries any). Rows the backup has nothing
+// for are not shown, so an old backup simply offers fewer rows.
+// Access control and service settings always appear: they are
+// single values that always exist in a backup, and restoring them is
+// a real choice even when the per-app sets are empty.
+fun buildBackupSelectItems(context: Context, manifest: BackupManifest): List<Pair<String, BackupSelectKey>> {
+    val items = ArrayList<Pair<String, BackupSelectKey>>()
+    for (p in manifest.profiles) {
+        items.add(
+            context.getString(R.string.backup_import_item_profile, p.name) to
+                BackupSelectKey.Profile(p.oldUuid)
+        )
+    }
+    val s = manifest.settings
+    fun setting(labelRes: Int, item: BackupSettingsItem, nonEmpty: Boolean) {
+        if (nonEmpty) {
+            items.add(context.getString(labelRes) to BackupSelectKey.Setting(item))
+        }
+    }
+    setting(R.string.backup_import_item_blocked, BackupSettingsItem.BLOCKED, s.blockedPackages.isNotEmpty())
+    setting(R.string.backup_import_item_app_nodes, BackupSettingsItem.APP_NODES, s.appNodeRules.isNotEmpty())
+    setting(R.string.backup_import_item_domain_nodes, BackupSettingsItem.DOMAIN_NODES, s.domainNodeRules.isNotEmpty())
+    setting(R.string.backup_import_item_proxy_filter, BackupSettingsItem.PROXY_FILTER, s.proxyFilterRules.isNotEmpty())
+    setting(R.string.backup_import_item_pasted, BackupSettingsItem.PASTED, s.pastedProxies.isNotEmpty())
+    items.add(context.getString(R.string.backup_import_item_access) to BackupSelectKey.Setting(BackupSettingsItem.ACCESS))
+    items.add(context.getString(R.string.backup_import_item_service) to BackupSelectKey.Setting(BackupSettingsItem.SERVICE))
+    if (manifest.overrideJson != null) {
+        items.add(context.getString(R.string.backup_import_item_override) to BackupSelectKey.Setting(BackupSettingsItem.OVERRIDE))
+    }
+    val hasDisplay = listOf(
+        s.darkMode, s.proxySort, s.proxyLine, s.proxyExcludeNotSelectable,
+        s.accessControlSort, s.accessControlReverse, s.accessControlSystemApp,
+        s.appNodeSystemApp,
+    ).any { it != null }
+    if (hasDisplay) {
+        items.add(context.getString(R.string.backup_import_item_display) to BackupSelectKey.Setting(BackupSettingsItem.DISPLAY))
+    }
+    return items
+}
 
 private fun Set<String>.toJsonArray(): JSONArray {
     val arr = JSONArray()
@@ -516,13 +593,16 @@ suspend fun parseBackupPreview(context: Context, uri: Uri, password: String): Ba
         }
     }
 
-// Import: creates every backup profile as a NEW profile (never
-// overwriting an existing one), copies its saved files into the new
-// pending dir, patches and commits it, then merges the bash settings
-// (rules remapped oldUuid -> newUuid) and overwrites the single-value
-// global settings. Existing profiles are never deleted and the active
-// profile is never switched. Returns per-profile success/failure names.
-suspend fun importBackup(context: Context, preview: BackupPreview): ImportResult {
+// Import: creates every SELECTED backup profile as a NEW profile
+// (never overwriting an existing one), copies its saved files into
+// the new pending dir, patches and commits it, then merges the
+// SELECTED bash settings (rules remapped oldUuid -> newUuid) and
+// overwrites the SELECTED single-value global settings. Unselected
+// profiles are not created (so their per-profile rules are dropped by
+// remap as well) and unselected settings are left exactly as they
+// are. Existing profiles are never deleted and the active profile is
+// never switched. Returns per-profile success/failure names.
+suspend fun importBackup(context: Context, preview: BackupPreview, selection: BackupSelection): ImportResult {
     val manifest = preview.manifest
     val service = ServiceStore(context)
     val ui = UiStore(context)
@@ -530,6 +610,9 @@ suspend fun importBackup(context: Context, preview: BackupPreview): ImportResult
     val importedNames = ArrayList<String>()
     val failedNames = ArrayList<String>()
     for (p in manifest.profiles) {
+        // FEATURE-BACKUP-SELECTIVE: only the checked profiles are
+        // created; the rest are skipped entirely.
+        if (p.oldUuid !in selection.profiles) continue
         val type = try {
             Profile.Type.valueOf(p.type)
         } catch (_: Exception) {
@@ -573,35 +656,52 @@ suspend fun importBackup(context: Context, preview: BackupPreview): ImportResult
         return out
     }
     val s = manifest.settings
-    service.blockedPackages = service.blockedPackages + s.blockedPackages
-    service.appNodeRules = service.appNodeRules + remap(s.appNodeRules)
-    service.domainNodeRules = service.domainNodeRules + remap(s.domainNodeRules)
-    service.proxyFilterRules = service.proxyFilterRules + remap(s.proxyFilterRules)
-    service.pastedProxies = service.pastedProxies + remap(s.pastedProxies)
-    try {
-        service.accessControlMode = AccessControlMode.valueOf(s.accessControlMode)
-    } catch (_: Exception) {
-        // Keep the current mode on an unknown value.
+    // FEATURE-BACKUP-SELECTIVE: each group is applied only when the
+    // user checked it; an unchecked group leaves the current value
+    // exactly as it is. remap() already drops per-profile rules whose
+    // profile was not selected (no mapping exists for it), so a
+    // checked rule group still only restores rules of profiles that
+    // were themselves selected.
+    if (BackupSettingsItem.BLOCKED in selection.settings)
+        service.blockedPackages = service.blockedPackages + s.blockedPackages
+    if (BackupSettingsItem.APP_NODES in selection.settings)
+        service.appNodeRules = service.appNodeRules + remap(s.appNodeRules)
+    if (BackupSettingsItem.DOMAIN_NODES in selection.settings)
+        service.domainNodeRules = service.domainNodeRules + remap(s.domainNodeRules)
+    if (BackupSettingsItem.PROXY_FILTER in selection.settings)
+        service.proxyFilterRules = service.proxyFilterRules + remap(s.proxyFilterRules)
+    if (BackupSettingsItem.PASTED in selection.settings)
+        service.pastedProxies = service.pastedProxies + remap(s.pastedProxies)
+    if (BackupSettingsItem.ACCESS in selection.settings) {
+        try {
+            service.accessControlMode = AccessControlMode.valueOf(s.accessControlMode)
+        } catch (_: Exception) {
+            // Keep the current mode on an unknown value.
+        }
+        service.accessControlPackages = s.accessControlPackages
     }
-    service.accessControlPackages = s.accessControlPackages
-    service.bypassPrivateNetwork = s.bypassPrivateNetwork
-    service.dnsHijacking = s.dnsHijacking
-    service.systemProxy = s.systemProxy
-    service.allowBypass = s.allowBypass
-    service.allowIpv6 = s.allowIpv6
-    service.tunStackMode = s.tunStackMode
-    service.dynamicNotification = s.dynamicNotification
+    if (BackupSettingsItem.SERVICE in selection.settings) {
+        service.bypassPrivateNetwork = s.bypassPrivateNetwork
+        service.dnsHijacking = s.dnsHijacking
+        service.systemProxy = s.systemProxy
+        service.allowBypass = s.allowBypass
+        service.allowIpv6 = s.allowIpv6
+        service.tunStackMode = s.tunStackMode
+        service.dynamicNotification = s.dynamicNotification
+    }
     // FEATURE-BACKUP-OVERRIDE: display prefs restore only when the
     // backup actually carries them (old backups leave current values
     // alone); an unknown enum name keeps the current value.
-    s.darkMode?.let { try { ui.darkMode = DarkMode.valueOf(it) } catch (_: Exception) {} }
-    s.proxySort?.let { try { ui.proxySort = ProxySort.valueOf(it) } catch (_: Exception) {} }
-    s.proxyLine?.let { ui.proxyLine = it }
-    s.proxyExcludeNotSelectable?.let { ui.proxyExcludeNotSelectable = it }
-    s.accessControlSort?.let { try { ui.accessControlSort = AppInfoSort.valueOf(it) } catch (_: Exception) {} }
-    s.accessControlReverse?.let { ui.accessControlReverse = it }
-    s.accessControlSystemApp?.let { ui.accessControlSystemApp = it }
-    s.appNodeSystemApp?.let { ui.appNodeSystemApp = it }
+    if (BackupSettingsItem.DISPLAY in selection.settings) {
+        s.darkMode?.let { try { ui.darkMode = DarkMode.valueOf(it) } catch (_: Exception) {} }
+        s.proxySort?.let { try { ui.proxySort = ProxySort.valueOf(it) } catch (_: Exception) {} }
+        s.proxyLine?.let { ui.proxyLine = it }
+        s.proxyExcludeNotSelectable?.let { ui.proxyExcludeNotSelectable = it }
+        s.accessControlSort?.let { try { ui.accessControlSort = AppInfoSort.valueOf(it) } catch (_: Exception) {} }
+        s.accessControlReverse?.let { ui.accessControlReverse = it }
+        s.accessControlSystemApp?.let { ui.accessControlSystemApp = it }
+        s.appNodeSystemApp?.let { ui.appNodeSystemApp = it }
+    }
     // FEATURE-BACKUP-OVERRIDE: restore the whole Persist Override slot
     // exactly as exported (this is the Override page incl. DNS). A
     // backup without an override (pre-feature) leaves the current
@@ -609,12 +709,14 @@ suspend fun importBackup(context: Context, preview: BackupPreview): ImportResult
     // decode/patch is reported via overrideFailed, not as a profile
     // failure, since the profiles themselves did import.
     var overrideFailed = false
-    manifest.overrideJson?.let { json ->
-        try {
-            val decoded = backupJson.decodeFromString(ConfigurationOverride.serializer(), json)
-            withClash { patchOverride(Clash.OverrideSlot.Persist, decoded) }
-        } catch (_: Exception) {
-            overrideFailed = true
+    if (BackupSettingsItem.OVERRIDE in selection.settings) {
+        manifest.overrideJson?.let { json ->
+            try {
+                val decoded = backupJson.decodeFromString(ConfigurationOverride.serializer(), json)
+                withClash { patchOverride(Clash.OverrideSlot.Persist, decoded) }
+            } catch (_: Exception) {
+                overrideFailed = true
+            }
         }
     }
     val existingOrder = ui.profileOrder.split(",").filter { it.isNotBlank() }
@@ -656,7 +758,7 @@ object BackupImportRunner {
     // Returns false when an import is already running: the caller must
     // not start a second one (each run creates NEW profiles, so a
     // double run would duplicate every profile).
-    fun startImport(appContext: Context, preview: BackupPreview): Boolean {
+    fun startImport(appContext: Context, preview: BackupPreview, selection: BackupSelection): Boolean {
         if (isRunning) return false
         isRunning = true
         val ui = UiStore(appContext)
@@ -668,7 +770,7 @@ object BackupImportRunner {
         currentJob = scope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
-                    importBackup(appContext, preview)
+                    importBackup(appContext, preview, selection)
                 }
                 ui.lastBackupImportResult = formatImportResult(
                     status = "导入完成",

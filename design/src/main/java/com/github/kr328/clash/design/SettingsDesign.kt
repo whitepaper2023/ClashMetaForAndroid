@@ -186,26 +186,53 @@ class SettingsDesign(
         }
     }
 
-    // FEATURE-BACKUP: confirm dialog shown after the picked backup file
-    // has been parsed, so the user sees exactly which profiles will be
-    // added before anything is written.
-    suspend fun showBackupImportConfirm(profileNames: List<String>): Boolean {
+    // FEATURE-BACKUP-SELECTIVE: restore checklist shown after the
+    // picked backup file has been parsed, so the user picks exactly
+    // what to restore before anything is written. One row per label,
+    // all checked by default (accepting everything reproduces the old
+    // restore-everything behaviour). OK stays disabled until at least
+    // one row is checked, so an empty selection cannot start an
+    // import that restores nothing; the neutral button flips between
+    // select-all and select-none without closing the dialog. Returns
+    // the checked states in label order, or null on cancel/dismiss.
+    suspend fun showBackupImportConfirm(labels: List<String>): BooleanArray? {
         return withContext(Dispatchers.Main) {
             suspendCancellableCoroutine { ctx ->
-                val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
-                    .setTitle(R.string.backup_import)
-                    .setMessage(
-                        context.getString(
-                            R.string.backup_import_confirm,
-                            profileNames.joinToString("、").ifEmpty { "-" }
-                        )
+                val checked = BooleanArray(labels.size) { true }
+                var dialog: AlertDialog? = null
+                fun refreshButtons() {
+                    val d = dialog ?: return
+                    d.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled =
+                        checked.any { it }
+                    d.getButton(AlertDialog.BUTTON_NEUTRAL)?.text = context.getString(
+                        if (checked.all { it }) R.string.backup_import_select_none
+                        else R.string.backup_import_select_all
                     )
-                    .setPositiveButton(R.string.ok) { _, _ -> ctx.resume(true) }
-                    .setNegativeButton(R.string.cancel) { _, _ -> ctx.resume(false) }
+                }
+                dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+                    .setTitle(R.string.backup_import)
+                    .setMessage(R.string.backup_import_select_message)
+                    .setMultiChoiceItems(labels.toTypedArray(), checked) { _, which, isChecked ->
+                        checked[which] = isChecked
+                        refreshButtons()
+                    }
+                    .setPositiveButton(R.string.ok) { _, _ -> ctx.resume(checked) }
+                    .setNegativeButton(R.string.cancel) { _, _ -> ctx.resume(null) }
+                    .setNeutralButton(R.string.backup_import_select_none) { _, _ -> }
                     .create()
-                ctx.invokeOnCancellation { dialog.dismiss() }
-                dialog.show()
-                dialog.setOnDismissListener { if (!ctx.isCompleted) ctx.resume(false) }
+                ctx.invokeOnCancellation { dialog?.dismiss() }
+                dialog?.show()
+                // The builder's own neutral listener would dismiss the
+                // dialog, so replace it after show(): flip every row
+                // and refresh the check marks in place instead.
+                dialog?.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
+                    val allChecked = checked.all { it }
+                    checked.fill(!allChecked)
+                    for (i in checked.indices) dialog?.listView?.setItemChecked(i, checked[i])
+                    refreshButtons()
+                }
+                refreshButtons()
+                dialog?.setOnDismissListener { if (!ctx.isCompleted) ctx.resume(null) }
             }
         }
     }
