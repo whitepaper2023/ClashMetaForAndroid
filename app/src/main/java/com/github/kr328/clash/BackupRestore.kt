@@ -598,9 +598,9 @@ suspend fun parseBackupPreview(context: Context, uri: Uri, password: String): Ba
 // the new pending dir, patches and commits it, then merges the
 // SELECTED bash settings (rules remapped oldUuid -> newUuid) and
 // overwrites the SELECTED single-value global settings. Unselected
-// profiles are not created (so their per-profile rules are dropped by
-// remap as well) and unselected settings are left exactly as they
-// are. Existing profiles are never deleted and the active profile is
+// profiles are not created (their per-profile rules are remapped
+// onto the matching existing profile instead, see below) and
+// unselected settings are left exactly as they are. Existing profiles are never deleted and the active profile is
 // never switched. Returns per-profile success/failure names.
 suspend fun importBackup(context: Context, preview: BackupPreview, selection: BackupSelection): ImportResult {
     val manifest = preview.manifest
@@ -643,6 +643,33 @@ suspend fun importBackup(context: Context, preview: BackupPreview, selection: Ba
             failedNames.add(p.name)
         }
     }
+    // FEATURE-BACKUP-SELECTIVE (2.11.49 fix): per-profile rule groups
+    // (app nodes, domain nodes, proxy filter, pasted proxies) are
+    // stored keyed by profile UUID, and remap() drops every rule whose
+    // profile has no mapping. A backup profile that was not selected
+    // used to leave no mapping at all, so checking only a rule group
+    // silently restored nothing (Boss, 2.11.48: 2 domain rules in the
+    // backup, 1 left after deleting one, still 1 after restore). Map
+    // an unselected backup profile onto the existing profile with the
+    // same type+name+source instead — the active one first — so its
+    // rules land on the profile the user is actually using. Selected
+    // profiles still get fresh UUIDs as before; this only fills the
+    // gaps for unselected ones, and it never creates a profile.
+    val existingProfiles = withProfile { queryAll() }
+    for (p in manifest.profiles) {
+        if (p.oldUuid in selection.profiles) continue
+        if (p.oldUuid in mapping) continue
+        val type = try {
+            Profile.Type.valueOf(p.type)
+        } catch (_: Exception) {
+            continue
+        }
+        val match = existingProfiles
+            .filter { it.type == type && it.name == p.name && it.source == p.source }
+            .sortedByDescending { it.active }
+            .firstOrNull() ?: continue
+        mapping[p.oldUuid] = match.uuid.toString()
+    }
     // Remap a "<uuid>=..." rule set from backup UUIDs to the new UUIDs;
     // entries for profiles that were not created are dropped.
     fun remap(set: Set<String>): Set<String> {
@@ -658,10 +685,10 @@ suspend fun importBackup(context: Context, preview: BackupPreview, selection: Ba
     val s = manifest.settings
     // FEATURE-BACKUP-SELECTIVE: each group is applied only when the
     // user checked it; an unchecked group leaves the current value
-    // exactly as it is. remap() already drops per-profile rules whose
-    // profile was not selected (no mapping exists for it), so a
-    // checked rule group still only restores rules of profiles that
-    // were themselves selected.
+    // exactly as it is. remap() maps a rule onto the profile created
+    // for it in this import, or onto the existing matching profile
+    // for an unselected backup profile (see above); only rules whose
+    // profile matches nothing are dropped.
     if (BackupSettingsItem.BLOCKED in selection.settings)
         service.blockedPackages = service.blockedPackages + s.blockedPackages
     if (BackupSettingsItem.APP_NODES in selection.settings)
