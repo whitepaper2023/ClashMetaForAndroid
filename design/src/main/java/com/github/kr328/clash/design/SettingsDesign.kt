@@ -2,6 +2,11 @@ package com.github.kr328.clash.design
 
 import android.content.Context
 import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.doOnTextChanged
 import com.github.kr328.clash.design.databinding.DesignAboutBinding
@@ -195,11 +200,21 @@ class SettingsDesign(
     // import that restores nothing; the neutral button flips between
     // select-all and select-none without closing the dialog. Returns
     // the checked states in label order, or null on cancel/dismiss.
+    //
+    // 2.11.48 fix: the list used to be the dialog's built-in
+    // multi-choice list combined with a setMessage() call — but an
+    // AlertDialog shows either a message or a choice list, never
+    // both: with a message set, AlertController never adds the list
+    // to the layout, so on Boss's phone the dialog showed the
+    // explanation and the buttons but no checkboxes at all (the
+    // items existed — the access/service rows are always built).
+    // The list therefore lives in a custom view under the message.
     suspend fun showBackupImportConfirm(labels: List<String>): BooleanArray? {
         return withContext(Dispatchers.Main) {
             suspendCancellableCoroutine { ctx ->
                 val checked = BooleanArray(labels.size) { true }
                 var dialog: AlertDialog? = null
+                var listView: ListView? = null
                 fun refreshButtons() {
                     val d = dialog ?: return
                     d.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled =
@@ -209,13 +224,44 @@ class SettingsDesign(
                         else R.string.backup_import_select_all
                     )
                 }
+                val density = context.resources.displayMetrics.density
+                fun dp(v: Int) = (v * density + 0.5f).toInt()
+                val content = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(TextView(context).apply {
+                        text = context.getString(R.string.backup_import_select_message)
+                        setPadding(dp(24), dp(8), dp(24), dp(12))
+                        textSize = 16f
+                    })
+                    listView = ListView(context).apply {
+                        adapter = ArrayAdapter(
+                            context,
+                            android.R.layout.select_dialog_multichoice,
+                            labels.toTypedArray()
+                        )
+                        choiceMode = ListView.CHOICE_MODE_MULTIPLE
+                        dividerHeight = 0
+                        for (i in labels.indices) setItemChecked(i, true)
+                        onItemClickListener =
+                            AdapterView.OnItemClickListener { _, _, which, _ ->
+                                checked[which] = isItemChecked(which)
+                                refreshButtons()
+                            }
+                    }
+                    // At most 7 rows visible; more scroll inside the
+                    // dialog instead of pushing it off screen.
+                    val rows = labels.size.coerceAtMost(7)
+                    addView(
+                        listView,
+                        LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            dp(56) * rows
+                        )
+                    )
+                }
                 dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
                     .setTitle(R.string.backup_import)
-                    .setMessage(R.string.backup_import_select_message)
-                    .setMultiChoiceItems(labels.toTypedArray(), checked) { _, which, isChecked ->
-                        checked[which] = isChecked
-                        refreshButtons()
-                    }
+                    .setView(content)
                     .setPositiveButton(R.string.ok) { _, _ -> ctx.resume(checked) }
                     .setNegativeButton(R.string.cancel) { _, _ -> ctx.resume(null) }
                     .setNeutralButton(R.string.backup_import_select_none) { _, _ -> }
@@ -228,7 +274,7 @@ class SettingsDesign(
                 dialog?.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
                     val allChecked = checked.all { it }
                     checked.fill(!allChecked)
-                    for (i in checked.indices) dialog?.listView?.setItemChecked(i, checked[i])
+                    for (i in checked.indices) listView?.setItemChecked(i, checked[i])
                     refreshButtons()
                 }
                 refreshButtons()
