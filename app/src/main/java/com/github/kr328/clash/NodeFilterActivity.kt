@@ -230,7 +230,17 @@ class NodeFilterActivity : BaseActivity<NodeFilterDesign>() {
             val trimmed = raw.trimStart()
             if (trimmed.startsWith("#"))
                 continue
-            if (!raw.startsWith(" ") && !raw.startsWith("\t")) {
+            // 2.11.46: a column-0 "- " line is a LIST ITEM, not a
+            // section boundary -- only a column-0 line that does not
+            // start with "- " ends a section. Boss's own subscription
+            // writes indentless sequences (`- name:` at column 0), so
+            // the old code read ZERO nodes from it and this page always
+            // showed "暂无可筛选的节点" for that profile while stopped.
+            // (Its prune guard already refused to prune against an empty
+            // list, so no picks were lost -- unlike DomainNodeActivity.)
+            if (!raw.startsWith(" ") && !raw.startsWith("\t") &&
+                !trimmed.startsWith("- ")
+            ) {
                 val colon = trimmed.indexOf(':')
                 section = if (colon > 0) trimmed.substring(0, colon) else ""
                 if (section == "proxy-providers")
@@ -244,12 +254,21 @@ class NodeFilterActivity : BaseActivity<NodeFilterDesign>() {
                     if (trimmed.startsWith("- name:")) {
                         val name = stripQuotes(trimmed.removePrefix("- name:"))
                         offer(name, name)
+                    } else if (trimmed.startsWith("- {")) {
+                        // Flow mapping: `- { name: 'x', ... }`.
+                        extractFlowMappingName(trimmed)?.let { offer(it, it) }
                     }
                 }
                 "proxy-groups" -> {
                     if (trimmed.startsWith("- name:")) {
                         currentGroup = stripQuotes(trimmed.removePrefix("- name:"))
                         inGroupProxies = false
+                    } else if (trimmed.startsWith("- {")) {
+                        // Flow mapping group header.
+                        extractFlowMappingName(trimmed)?.let {
+                            currentGroup = it
+                            inGroupProxies = false
+                        }
                     } else if (trimmed.startsWith("proxies:")) {
                         val rest = trimmed.removePrefix("proxies:").trim()
                         if (rest.startsWith("[")) {
@@ -275,6 +294,37 @@ class NodeFilterActivity : BaseActivity<NodeFilterDesign>() {
             }
         }
         return Triple(values, displays, hasProviders)
+    }
+
+    // Name of a flow-style mapping item, e.g. `- { name: 'HK01',
+    // type: ss, ... }`. Returns null when no name: field is present.
+    // The match must sit on a field boundary (`{`, space, comma or
+    // quote before it): a bare indexOf("name:") would also match the
+    // "name:" inside e.g. `username:` and return the wrong value.
+    private fun extractFlowMappingName(item: String): String? {
+        var searchFrom = 0
+        while (true) {
+            val nameIdx = item.indexOf("name:", searchFrom)
+            if (nameIdx < 0)
+                return null
+            val before = if (nameIdx == 0) ' ' else item[nameIdx - 1]
+            if (before != '{' && before != ' ' && before != ',' && before != '"') {
+                searchFrom = nameIdx + 5
+                continue
+            }
+            var rest = item.substring(nameIdx + 5).trim()
+            if (rest.isEmpty())
+                return null
+            if (rest[0] == '"' || rest[0] == '\'') {
+                val quote = rest[0]
+                val end = rest.indexOf(quote, 1)
+                if (end <= 0)
+                    return null
+                return rest.substring(1, end)
+            }
+            return rest.substringBefore(",").substringBefore("}").trim()
+                .substringBefore("#").trim().ifBlank { null }
+        }
     }
 }
 // FEATURE-5 END

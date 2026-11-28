@@ -122,9 +122,17 @@ class DomainNodeActivity : BaseActivity<DomainNodeDesign>() {
 
         // Non-silent prune on open (see file header): only against a
         // complete list, and always named in a toast.
-        if (listComplete && profileUuid != null) {
+        // 2.11.46: prune only against a NON-EMPTY complete list. An
+        // empty list means the names could not be read (unparsable
+        // config), not that every target is gone -- pruning against it
+        // deleted ALL rules (Boss 2026-11-28: one dead node wiped the
+        // whole domain list). Built-in policies (DIRECT/REJECT/...) are
+        // never nodes and can never disappear, so they are never pruned.
+        if (listComplete && targets.isNotEmpty() && profileUuid != null) {
             val known = targets.toSet()
-            val pruned = rules.filter { it.target !in known }
+            val pruned = rules.filter {
+                it.target !in known && !isBuiltinTarget(it.target)
+            }
             if (pruned.isNotEmpty()) {
                 rules.removeAll(pruned.toSet())
                 Toast.makeText(
@@ -137,11 +145,13 @@ class DomainNodeActivity : BaseActivity<DomainNodeDesign>() {
                 ).show()
             }
         }
-        // Stale markers: only meaningful against a complete list.
-        // Kept as the live known-set (not a snapshot of stale rules) so
-        // a freshly typed unknown target is marked stale at once, not
-        // only after reopening the page.
-        val knownSet: Set<String> = if (listComplete) targets.toSet() else emptySet()
+        // Stale markers: only meaningful against a complete NON-EMPTY
+        // list. Kept as the live known-set (not a snapshot of stale
+        // rules) so a freshly typed unknown target is marked stale at
+        // once, not only after reopening the page. An empty list means
+        // "could not read", so nothing is marked stale either.
+        val knownSet: Set<String> =
+            if (listComplete && targets.isNotEmpty()) targets.toSet() else emptySet()
 
         Toast.makeText(this, R.string.domain_node_saved, Toast.LENGTH_LONG).show()
 
@@ -170,7 +180,8 @@ class DomainNodeActivity : BaseActivity<DomainNodeDesign>() {
             design.patchEntries(rules.map {
                 DomainRow(
                     it.type, it.pattern, it.target,
-                    listComplete && it.target !in knownSet
+                    listComplete && it.target !in knownSet &&
+                        !isBuiltinTarget(it.target)
                 )
             })
         }
@@ -221,21 +232,35 @@ class DomainNodeActivity : BaseActivity<DomainNodeDesign>() {
     }
 
     // Disk config node names: top-level `proxies:` / `proxy-groups:`
-    // `name:` entries (column-0 lines are the only section boundaries,
-    // mirroring ConfigurationModule's parser). Returns the names and
-    // whether the list is complete (false when proxy-providers exist).
+    // `name:` entries. Returns the names and whether the list is
+    // complete (false when proxy-providers exist).
+    // 2.11.46: a column-0 "- " line is a LIST ITEM, not a section
+    // boundary -- only a column-0 line that does not start with "- "
+    // ends a section. Boss's own subscription writes indentless
+    // sequences (`proxies:` items at column 0), so the old code read
+    // ZERO names from it yet reported complete=true: opening this page
+    // while stopped pruned every rule, and ConfigurationModule's
+    // filter read the same empty set and let the stale rule through,
+    // which failed the whole mihomo load and stopped the service.
+    // Flow mappings (`- { name: 'x', ... }`, HENET style) are read too.
     private fun parseConfigNodeNames(lines: List<String>): Pair<List<String>, Boolean> {
         val values = ArrayList<String>()
         val seen = HashSet<String>()
         var section = ""
         var hasProviders = false
+        fun offer(name: String) {
+            if (name.isNotBlank() && seen.add(name))
+                values.add(name)
+        }
         for (raw in lines) {
             if (raw.isBlank())
                 continue
             val trimmed = raw.trimStart()
             if (trimmed.startsWith("#"))
                 continue
-            if (!raw.startsWith(" ") && !raw.startsWith("\t")) {
+            if (!raw.startsWith(" ") && !raw.startsWith("\t") &&
+                !trimmed.startsWith("- ")
+            ) {
                 val colon = trimmed.indexOf(':')
                 section = if (colon > 0) trimmed.substring(0, colon) else ""
                 if (section == "proxy-providers")
@@ -244,17 +269,59 @@ class DomainNodeActivity : BaseActivity<DomainNodeDesign>() {
             }
             if (section != "proxies" && section != "proxy-groups")
                 continue
-            if (!trimmed.startsWith("- name:"))
-                continue
-            var name = trimmed.removePrefix("- name:").trim()
-            if (name.startsWith("\"") || name.startsWith("'"))
-                name = name.trim('"', '\'').trim()
-            else
-                name = name.substringBefore("#").trim()
-            if (name.isNotBlank() && seen.add(name))
-                values.add(name)
+            if (trimmed.startsWith("- name:")) {
+                var name = trimmed.removePrefix("- name:").trim()
+                if (name.startsWith("\"") || name.startsWith("'"))
+                    name = name.trim('"', '\'').trim()
+                else
+                    name = name.substringBefore("#").trim()
+                offer(name)
+            } else if (trimmed.startsWith("- {")) {
+                extractFlowMappingName(trimmed)?.let { offer(it) }
+            }
         }
         return values to !hasProviders
+    }
+
+    // Built-in mihomo rule policies: not nodes, so a rule pointing at
+    // one can never go stale. Compared case-insensitively.
+    private fun isBuiltinTarget(target: String): Boolean {
+        return BUILTIN_TARGETS.any { it.equals(target, ignoreCase = true) }
+    }
+
+    // Name of a flow-style mapping item, e.g. `- { name: 'HK01',
+    // type: ss, ... }`. Returns null when no name: field is present.
+    // The match must sit on a field boundary (`{`, space, comma or
+    // quote before it): a bare indexOf("name:") would also match the
+    // "name:" inside e.g. `username:` and return the wrong value.
+    private fun extractFlowMappingName(item: String): String? {
+        var searchFrom = 0
+        while (true) {
+            val nameIdx = item.indexOf("name:", searchFrom)
+            if (nameIdx < 0)
+                return null
+            val before = if (nameIdx == 0) ' ' else item[nameIdx - 1]
+            if (before != '{' && before != ' ' && before != ',' && before != '"') {
+                searchFrom = nameIdx + 5
+                continue
+            }
+            var rest = item.substring(nameIdx + 5).trim()
+            if (rest.isEmpty())
+                return null
+            if (rest[0] == '"' || rest[0] == '\'') {
+                val quote = rest[0]
+                val end = rest.indexOf(quote, 1)
+                if (end <= 0)
+                    return null
+                return rest.substring(1, end)
+            }
+            return rest.substringBefore(",").substringBefore("}").trim()
+                .substringBefore("#").trim().ifBlank { null }
+        }
+    }
+
+    companion object {
+        private val BUILTIN_TARGETS = setOf("DIRECT", "REJECT", "REJECT-DROP", "PASS")
     }
 
     private fun showEditDialog(

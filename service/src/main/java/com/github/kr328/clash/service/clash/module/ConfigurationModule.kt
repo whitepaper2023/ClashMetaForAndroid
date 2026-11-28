@@ -348,11 +348,20 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
     // to drop rules pointing at targets this config does not have.
     // Fail-safe by design, so a parse miss can never delete a valid
     // rule from the load: provider-based configs are skipped outright
-    // (their node names live in provider files, not here), flow-style
-    // sections yield no names, and an empty known set keeps all rules.
-    // Only top-level `proxies:` / `proxy-groups:` sections are read;
-    // an indented `proxies:` inside a group item must not reset the
-    // section (column-0 lines are the only section boundaries).
+    // (their node names live in provider files, not here), and an empty
+    // known set keeps all rules. Only top-level `proxies:` /
+    // `proxy-groups:` sections are read; an indented `proxies:` inside
+    // a group item must not reset the section.
+    // 2.11.46: a column-0 "- " line is a LIST ITEM, not a section
+    // boundary -- only a column-0 line that does not start with "- "
+    // ends a section. Boss's own subscription writes indentless
+    // sequences (`- name:` at column 0), so the old code read ZERO
+    // names from it, the empty-set fail-safe kept every rule, and a
+    // stale domain/app-node target survived into the staging config,
+    // where mihomo failed the whole load ("proxy [...] not found") and
+    // the service stopped. Flow mappings (`- { name: 'x', ... }`,
+    // HENET style) are read too. Built-in policies (DIRECT/REJECT/...)
+    // are never nodes and are always kept.
     private fun filterAppNodeRulesToKnownTargets(
         configFile: File,
         rules: Map<String, String>,
@@ -365,7 +374,14 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
         val known = HashSet<String>()
         var section: String? = null
         for (line in lines) {
-            if (!line.startsWith(" ") && !line.startsWith("\t")) {
+            if (line.isBlank())
+                continue
+            val trimmedTop = line.trimStart()
+            if (trimmedTop.startsWith("#"))
+                continue
+            if (!line.startsWith(" ") && !line.startsWith("\t") &&
+                !trimmedTop.startsWith("- ")
+            ) {
                 if (line.contains(":"))
                     section = line.substringBefore(":").trim()
                 continue
@@ -375,18 +391,57 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
             var trimmed = line.trimStart()
             if (trimmed.startsWith("- "))
                 trimmed = trimmed.removePrefix("- ").trimStart()
-            if (!trimmed.startsWith("name:"))
-                continue
-            var value = trimmed.removePrefix("name:").trim()
-            if (!value.startsWith("\"") && !value.startsWith("'"))
-                value = value.substringBefore("#").trim()
-            value = value.trim('"', '\'').trim()
-            if (value.isNotEmpty())
-                known.add(value)
+            if (trimmed.startsWith("name:")) {
+                var value = trimmed.removePrefix("name:").trim()
+                if (!value.startsWith("\"") && !value.startsWith("'"))
+                    value = value.substringBefore("#").trim()
+                value = value.trim('"', '\'').trim()
+                if (value.isNotEmpty())
+                    known.add(value)
+            } else if (trimmed.startsWith("{")) {
+                extractFlowMappingName(trimmed)?.let { known.add(it) }
+            }
         }
         if (known.isEmpty())
             return rules
-        return rules.filterValues { it in known }
+        return rules.filterValues { it in known || isBuiltinTarget(it) }
+    }
+
+    // Built-in mihomo rule policies: not nodes, so a rule pointing at
+    // one can never go stale. Compared case-insensitively.
+    private fun isBuiltinTarget(target: String): Boolean {
+        return BUILTIN_TARGETS.any { it.equals(target, ignoreCase = true) }
+    }
+
+    // Name of a flow-style mapping item, e.g. `{ name: 'HK01',
+    // type: ss, ... }`. Returns null when no name: field is present.
+    // The match must sit on a field boundary (`{`, space, comma or
+    // quote before it): a bare indexOf("name:") would also match the
+    // "name:" inside e.g. `username:` and return the wrong value.
+    private fun extractFlowMappingName(item: String): String? {
+        var searchFrom = 0
+        while (true) {
+            val nameIdx = item.indexOf("name:", searchFrom)
+            if (nameIdx < 0)
+                return null
+            val before = if (nameIdx == 0) ' ' else item[nameIdx - 1]
+            if (before != '{' && before != ' ' && before != ',' && before != '"') {
+                searchFrom = nameIdx + 5
+                continue
+            }
+            var rest = item.substring(nameIdx + 5).trim()
+            if (rest.isEmpty())
+                return null
+            if (rest[0] == '"' || rest[0] == '\'') {
+                val quote = rest[0]
+                val end = rest.indexOf(quote, 1)
+                if (end <= 0)
+                    return null
+                return rest.substring(1, end)
+            }
+            return rest.substringBefore(",").substringBefore("}").trim()
+                .substringBefore("#").trim().ifBlank { null }
+        }
     }
     // FEATURE-2 END
 
@@ -848,4 +903,7 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
 
     // FEATURE-1 END
 
+    companion object {
+        private val BUILTIN_TARGETS = setOf("DIRECT", "REJECT", "REJECT-DROP", "PASS")
+    }
 }
