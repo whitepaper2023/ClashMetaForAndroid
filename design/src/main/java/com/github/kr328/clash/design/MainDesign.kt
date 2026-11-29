@@ -382,10 +382,16 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
     // (the old labels opened their pages while stopped, so rules can
     // be filled in before starting -- FEATURE-1C/2B/DOMAINNODE), only
     // their look is dimmed via bottomGrid.alpha below. The walk in
-    // setInteractiveEnabled skips the bottomGrid subtree. Mode tabs,
-    // group chips and the speed test stay disabled while stopped, and
-    // the node rows stay under the adapter's own stopped logic
-    // (item.clickable).
+    // setInteractiveEnabled skips the bottomGrid subtree. The column
+    // toggle stays enabled while stopped too -- it is a pure display
+    // preference (pref flip + setHomeColumns, no core call), and the
+    // boss requires it adjustable any time ("分列可以调整为一列或2列，
+    // 不是固定的"). The mode tabs stay enabled as well, but only to
+    // give feedback: a stopped tap shows the "start the proxy first"
+    // toast in MainActivity instead of patching the mode (patchHomeMode
+    // needs the core running). Group chips and the speed test stay
+    // disabled while stopped, and the node rows stay under the
+    // adapter's own stopped logic (item.clickable).
     private fun applyRunningState() {
         binding.powerButtonCard.setCardBackgroundColor(
             if (running) green else powerOffBg
@@ -422,6 +428,17 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         // updateSpeedTestEnabled (running && !testing); the walk must
         // not re-enable it mid-test.
         if (view === binding.speedTestTouch) return
+        // FEATURE-HOME-REDESIGN-3.0: box test (3.0). The column
+        // toggle is a pure display preference, so it stays usable
+        // while stopped; the mode tabs stay enabled too, but only to
+        // give feedback (a stopped tap shows the "start the proxy
+        // first" toast in MainActivity instead of patching the mode).
+        // Their dimmed look still comes from homeTopBar/controlRow
+        // .alpha in applyRunningState, same as the bottom grid.
+        if (view === binding.viewModeTouch) return
+        if (view === binding.modeTabRuleTouch) return
+        if (view === binding.modeTabGlobalTouch) return
+        if (view === binding.modeTabDirectTouch) return
         if (view.isClickable) view.isEnabled = enabled
         if (view is ViewGroup) {
             for (i in 0 until view.childCount) {

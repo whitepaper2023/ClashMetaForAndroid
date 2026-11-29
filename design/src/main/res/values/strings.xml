@@ -492,5 +492,6 @@
     <string name="home_profiles">Profiles</string>
     <string name="proxy_node_list_count">Node List (%1$d)</string>
     <string name="profile_active_chip">In use</string>
+    <string name="home_mode_needs_running">Start the proxy first, then switch modes</string>
     <!-- FEATURE-HOME-REDESIGN-3.0 END -->
 </resources>

@@ -6,9 +6,14 @@
      themselves are NOT deleted — dialog_files_menu.xml and
      dialog_profiles_menu.xml still use them. Providers has no button
      here any more; the proxy-page agent puts it in the proxy page
-     overflow menu. Layout is a fixed single screen (no ScrollView):
-     top bar, hero card, group chips + view-mode button, section
-     header + speed test, fixed 268dp node viewport, 2x3 bottom grid.
+     overflow menu. The page scrolls (NestedScrollView): the full
+     content is ~805dp, so on a 640dp screen the 2x3 bottom grid used
+     to be unreachable with no way to scroll (box test, 3.0). The
+     268dp node viewport stays fixed and keeps scrolling internally —
+     the RecyclerView's nested scrolling hands the leftover delta to
+     this outer scroll view at the list edge, so the list scrolls
+     first and the page follows. Top bar, hero card, group chips +
+     view-mode button, section header + speed test, 2x3 bottom grid.
      Small controls are 32dp tall visually inside a 48dp touch frame
      (R6.5). All dynamic text is set from MainDesign, not from binding
      expressions, so there is exactly one place that owns each string. -->
@@ -28,14 +33,23 @@
         android:paddingStart="@{self.surface.insets.start}"
         android:paddingEnd="@{self.surface.insets.end}">
 
-        <LinearLayout
-            android:id="@+id/home_content"
+        <!-- FEATURE-HOME-REDESIGN-3.0: the insets padding lives on
+             the scroll view (not the content) so the top inset stays
+             put while the page scrolls underneath it. -->
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/home_scroll_view"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:orientation="vertical"
             android:paddingHorizontal="@dimen/home_padding_horizontal"
             android:paddingTop="@{self.surface.insets.top}"
-            android:paddingBottom="@{self.surface.insets.bottom}">
+            android:paddingBottom="@{self.surface.insets.bottom}"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/home_content"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical">
 
             <!-- Top bar: config name 18sp + green dot, subtitle 15sp,
                  mode tabs 16sp on the right. -->
@@ -638,5 +652,6 @@
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </layout>

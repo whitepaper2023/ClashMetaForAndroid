@@ -159,11 +159,11 @@ class MainActivity : BaseActivity<MainDesign>() {
                         // ProxyActivity's PatchMode -- no new API),
                         // columns toggle and whole-group speed test.
                         MainDesign.Request.SetModeRule ->
-                            design.patchHomeMode(TunnelState.Mode.Rule)
+                            design.patchHomeModeOrToast(TunnelState.Mode.Rule)
                         MainDesign.Request.SetModeGlobal ->
-                            design.patchHomeMode(TunnelState.Mode.Global)
+                            design.patchHomeModeOrToast(TunnelState.Mode.Global)
                         MainDesign.Request.SetModeDirect ->
-                            design.patchHomeMode(TunnelState.Mode.Direct)
+                            design.patchHomeModeOrToast(TunnelState.Mode.Direct)
                         MainDesign.Request.ToggleHomeColumns -> {
                             uiStore.homeColumns =
                                 if (uiStore.homeColumns == 1) 2 else 1
@@ -457,6 +457,15 @@ class MainActivity : BaseActivity<MainDesign>() {
             return rest.substringBefore(",").substringBefore("}").trim()
                 .substringBefore("#").trim().ifBlank { null }
         }
+    }
+
+    // FEATURE-HOME-REDESIGN-3.0: box test (3.0). The mode tabs stay
+    // enabled while stopped so a tap can give feedback instead of
+    // going dead. patchHomeMode needs the core running (withClash
+    // override read/write), so a stopped tap only shows the toast.
+    private suspend fun MainDesign.patchHomeModeOrToast(mode: TunnelState.Mode) {
+        if (clashRunning) patchHomeMode(mode)
+        else showToast(DesignR.string.home_mode_needs_running, ToastDuration.Long)
     }
 
     // FEATURE-HOME-REDESIGN-3.0: mode switch from the home tabs. Same
