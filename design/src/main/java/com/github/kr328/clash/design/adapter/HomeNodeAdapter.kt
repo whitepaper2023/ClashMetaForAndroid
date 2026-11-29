@@ -12,7 +12,6 @@
 package com.github.kr328.clash.design.adapter
 
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Rect
 import android.view.LayoutInflater
 import android.view.View
@@ -102,10 +101,13 @@ class HomeNodeAdapter(
         )
 
         // Selected row/card: green 2dp stroke; unselected: no stroke.
+        // getStrokeColor() returns @ColorInt Int, so the Kotlin
+        // strokeColor property is Int -- pass the color directly;
+        // setStrokeColor(int) wraps it in a ColorStateList itself.
         if (item.selected) {
             holder.card.strokeWidth =
                 holder.card.resources.getDimensionPixelSize(R.dimen.home_node_stroke_width)
-            holder.card.strokeColor = ColorStateList.valueOf(green)
+            holder.card.strokeColor = green
         } else {
             holder.card.strokeWidth = 0
         }

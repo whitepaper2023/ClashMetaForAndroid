@@ -122,7 +122,9 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
 
     suspend fun setClashRunning(running: Boolean) {
         withContext(Dispatchers.Main) {
-            this.running = running
+            // `this` here is the withContext CoroutineScope, and the
+            // parameter shadows the field, so qualify the receiver.
+            this@MainDesign.running = running
             applyRunningState()
         }
     }
@@ -183,7 +185,9 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
 
     suspend fun setMode(mode: TunnelState.Mode) {
         withContext(Dispatchers.Main) {
-            this.mode = mode
+            // Same as setClashRunning: qualify the receiver, the
+            // parameter shadows the field.
+            this@MainDesign.mode = mode
             modeName = when (mode) {
                 TunnelState.Mode.Direct -> context.getString(R.string.direct_mode)
                 TunnelState.Mode.Global -> context.getString(R.string.global_mode)
@@ -223,7 +227,12 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, visualHeight
                     )
-                    cardCornerRadius = radius
+                    // CardView has no cardCornerRadius setter (that
+                    // name exists only as an XML attribute); corner
+                    // radius is set via setRadius, which
+                    // MaterialCardView overrides to update the shape
+                    // drawable too.
+                    setRadius(radius)
                     cardElevation = if (isSelected) 2f else 0f
                     setCardBackgroundColor(
                         if (isSelected) surfaceColor else chipInactiveBg
