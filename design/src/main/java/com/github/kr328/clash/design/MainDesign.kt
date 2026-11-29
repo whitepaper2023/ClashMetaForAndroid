@@ -86,7 +86,14 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         ContextCompat.getColor(context, R.color.color_bash_power_off_icon)
     private val chipInactiveBg =
         ContextCompat.getColor(context, R.color.color_bash_chip_inactive_bg)
-    private val surface =
+    // FEATURE-HOME-REDESIGN-3.0: named surfaceColor, not surface: the
+    // base Design class already exposes a public `surface: Surface`
+    // (insets for data binding), and a private Int field of the same
+    // name hides it from the binding compiler -- kapt then fails with
+    // no source error (same failure mode as the missing View import in
+    // 2.11.38). `self.surface` in design_main.xml must keep resolving
+    // to the inherited Surface.
+    private val surfaceColor =
         context.resolveThemedColor(com.google.android.material.R.attr.colorSurface)
     private val white = ContextCompat.getColor(context, android.R.color.white)
 
@@ -219,7 +226,7 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
                     cardCornerRadius = radius
                     cardElevation = if (isSelected) 2f else 0f
                     setCardBackgroundColor(
-                        if (isSelected) surface else chipInactiveBg
+                        if (isSelected) surfaceColor else chipInactiveBg
                     )
                 }
                 val label = TextView(context).apply {
@@ -311,7 +318,7 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         for ((card, label, tabMode) in tabs) {
             val active = tabMode == mode
             card.cardElevation = if (active) 2f else 0f
-            card.setCardBackgroundColor(if (active) surface else chipInactiveBg)
+            card.setCardBackgroundColor(if (active) surfaceColor else chipInactiveBg)
             label.setTextColor(if (active) greenDarkText else secondary)
             label.setTypeface(label.typeface,
                 if (active) android.graphics.Typeface.BOLD
