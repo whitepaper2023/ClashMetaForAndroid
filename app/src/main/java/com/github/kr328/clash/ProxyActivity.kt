@@ -42,6 +42,15 @@ class ProxyActivity : BaseActivity<ProxyDesign>() {
         val unorderedStates = names.indices.map { names[it] to states[it] }.toMap()
         val reloadLock = Semaphore(10)
 
+        // FEATURE-PROXY-VIEWMODE: first-entry migration — adopt the ⋮
+        // menu's saved column count (proxyLine) into the new proxyColumns
+        // pref, so users who picked 1 or 3 columns before this update keep
+        // their choice instead of being reset to 2. Also heals a backup
+        // restore, which writes proxyLine alone (BackupRestore.kt). All
+        // write points from here on write both prefs together, so after
+        // the first entry this is a no-op.
+        uiStore.proxyColumns = uiStore.proxyLine.coerceIn(1, 3)
+
         val design = ProxyDesign(
             this,
             mode,
@@ -119,6 +128,23 @@ class ProxyActivity : BaseActivity<ProxyDesign>() {
                                 design.requests.trySend(ProxyDesign.Request.Reload(idx))
                             }
                         }
+                        // FEATURE-PROXY-VIEWMODE BEGIN: 1/2 column toggle
+                        // for the proxy node grid, mirrors MainActivity's
+                        // ToggleHomeColumns handling: flip the preference,
+                        // apply on the design, then reload rows through
+                        // the ⋮ menu's path (config.proxyLine + ReloadAll).
+                        ProxyDesign.Request.ToggleProxyColumns -> {
+                            val columns =
+                                if (uiStore.proxyColumns == 1) 2 else 1
+
+                            uiStore.proxyColumns = columns
+                            uiStore.proxyLine = columns
+
+                            design.setProxyColumns(columns)
+
+                            design.requests.send(ProxyDesign.Request.ReloadAll)
+                        }
+                        // FEATURE-PROXY-VIEWMODE END
                         is ProxyDesign.Request.Reload -> {
                             launch {
                                 val group = reloadLock.withPermit {

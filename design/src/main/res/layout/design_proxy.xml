@@ -130,26 +130,28 @@
                 android:background="?android:windowBackground"
                 android:elevation="@dimen/tab_layout_elevation" />
 
-            <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: node list header — live count
-                 plus speed-test button. Fixed 56dp tall; the page list top
-                 inset in ProxyPageAdapter accounts for this exact height. -->
-            <LinearLayout
+            <!-- FEATURE-PROXY-VIEWMODE BEGIN: node list header rebuilt as
+                 a RelativeLayout — title alignParentStart, speed-test
+                 button truly centered (centerInParent), 1/2 column toggle
+                 alignParentEnd (home page's card button style). Header
+                 height stays 56dp; the page list top inset in
+                 ProxyPageAdapter accounts for this exact height. -->
+            <RelativeLayout
                 android:id="@+id/proxy_list_header_view"
                 android:layout_width="match_parent"
                 android:layout_height="56dp"
                 android:alpha="0.96"
                 android:background="?attr/colorSurface"
-                android:gravity="center_vertical"
                 android:minHeight="48dp"
-                android:orientation="horizontal"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp">
 
                 <TextView
                     android:id="@+id/proxy_list_title_view"
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
+                    android:layout_alignParentStart="true"
+                    android:layout_centerVertical="true"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:textColor="@color/color_bash_secondary"
@@ -160,6 +162,7 @@
                     android:id="@+id/proxy_speed_test_view"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_centerInParent="true"
                     android:minHeight="48dp"
                     android:minWidth="0dp"
                     android:onClick="@{() -> self.requestUrlTesting()}"
@@ -172,8 +175,38 @@
                     android:textStyle="bold"
                     app:backgroundTint="?attr/colorSurface"
                     app:cornerRadius="6dp" />
-            </LinearLayout>
-            <!-- FEATURE-HOME-REDESIGN-3.0 END -->
+
+                <FrameLayout
+                    android:id="@+id/proxy_view_mode_touch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_alignParentEnd="true"
+                    android:layout_centerVertical="true"
+                    android:onClick="@{() -> self.requestToggleProxyColumns()}"
+                    android:paddingHorizontal="8dp">
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/proxy_view_mode_card"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/home_control_visual_height"
+                        app:cardBackgroundColor="?attr/colorSurface"
+                        app:cardCornerRadius="@dimen/home_control_radius"
+                        app:cardElevation="1dp">
+
+                        <TextView
+                            android:id="@+id/proxy_view_mode_button"
+                            android:layout_width="wrap_content"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:paddingHorizontal="8dp"
+                            android:text="@string/single"
+                            android:textColor="@color/color_bash_green_dark_text"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+                    </com.google.android.material.card.MaterialCardView>
+                </FrameLayout>
+            </RelativeLayout>
+            <!-- FEATURE-PROXY-VIEWMODE END -->
         </LinearLayout>
 
         <FrameLayout

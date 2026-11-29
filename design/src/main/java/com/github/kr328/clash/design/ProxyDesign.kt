@@ -40,6 +40,13 @@ class ProxyDesign(
         // page's overflow menu instead of being dropped.
         object OpenProviders : Request()
         // FEATURE-HOME-REDESIGN-3.0 END
+        // FEATURE-PROXY-VIEWMODE BEGIN: 1/2 column toggle for the proxy
+        // node grid, mirroring the home page's ToggleHomeColumns: the
+        // activity flips uiStore.proxyColumns, applies the new column
+        // count on the design and reloads rows the same way the ⋮ menu
+        // does (config.proxyLine + ReloadAll).
+        object ToggleProxyColumns : Request()
+        // FEATURE-PROXY-VIEWMODE END
 
         data class PatchMode(val mode: TunnelState.Mode?) : Request()
         data class Reload(val index: Int) : Request()
@@ -55,11 +62,23 @@ class ProxyDesign(
     private val binding = DesignProxyBinding
         .inflate(context.layoutInflater, context.root, false)
 
-    private var config = ProxyViewConfig(context, uiStore.proxyLine)
+    // FEATURE-PROXY-VIEWMODE BEGIN: the grid starts from the saved
+    // proxyColumns preference (kept in sync with uiStore.proxyLine by
+    // the ⋮ menu and the header toggle; the ⋮ menu can also reach 3).
+    private var config = ProxyViewConfig(
+        context,
+        uiStore.proxyColumns.coerceIn(1, 3),
+    )
+    // FEATURE-PROXY-VIEWMODE END
 
     private val menu: ProxyMenu by lazy {
         ProxyMenu(context, binding.menuView, overrideMode, uiStore, requests) {
             config.proxyLine = uiStore.proxyLine
+
+            // FEATURE-PROXY-VIEWMODE: the ⋮ menu can change columns too;
+            // refresh the header toggle's label so it always shows the
+            // TARGET state (e.g. picking 单列 must flip the button to 分列).
+            updateProxyViewModeButton()
         }
     }
 
@@ -146,6 +165,12 @@ class ProxyDesign(
         binding.self = this
 
         binding.activityBarLayout.applyFrom(context)
+
+        // FEATURE-PROXY-VIEWMODE BEGIN: sync the toggle button's initial
+        // text with the saved column state (the XML default only covers
+        // the default 2-column case).
+        updateProxyViewModeButton()
+        // FEATURE-PROXY-VIEWMODE END
 
         binding.menuView.setOnClickListener {
             menu.show()
@@ -241,6 +266,32 @@ class ProxyDesign(
 
         updateUrlTestButtonStatus()
     }
+
+    // FEATURE-PROXY-VIEWMODE BEGIN: header toggle tap -> activity flips
+    // the preference and applies it (setProxyColumns + ReloadAll, the
+    // ⋮ menu's path), so the grid columns never get a second driver.
+    fun requestToggleProxyColumns() {
+        requests.trySend(Request.ToggleProxyColumns)
+    }
+
+    // FEATURE-PROXY-VIEWMODE: 1/2 column preference. The button always
+    // shows the TARGET state: "分列" while single-column, "单列" while
+    // multi-column (2 or 3 columns from the ⋮ menu).
+    suspend fun setProxyColumns(columns: Int) {
+        withContext(Dispatchers.Main) {
+            config.proxyLine = columns
+
+            updateProxyViewModeButton()
+        }
+    }
+
+    private fun updateProxyViewModeButton() {
+        binding.proxyViewModeButton.text = if (config.proxyLine == 1)
+            context.getString(R.string.home_split_columns)
+        else
+            context.getString(R.string.single)
+    }
+    // FEATURE-PROXY-VIEWMODE END
 
     private fun updateUrlTestButtonStatus() {
         if (verticalBottomScrolled || horizontalScrolling || urlTesting) {

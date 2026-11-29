@@ -22,6 +22,13 @@ class ProxyMenu(
     private val menu = PopupMenu(context, menuView)
 
     fun show() {
+        // FEATURE-PROXY-VIEWMODE: the header toggle can change columns
+        // while the menu is closed, so re-apply the checked column on
+        // every open instead of only at construction.
+        menu.menu.findItem(R.id.single).isChecked = uiStore.proxyLine == 1
+        menu.menu.findItem(R.id.doubles).isChecked = uiStore.proxyLine == 2
+        menu.menu.findItem(R.id.multiple).isChecked = uiStore.proxyLine == 3
+
         menu.show()
     }
 
@@ -37,6 +44,12 @@ class ProxyMenu(
             R.id.single -> {
                 uiStore.proxyLine = 1
 
+                // FEATURE-PROXY-VIEWMODE BEGIN: keep proxyColumns in sync
+                // with proxyLine so the header toggle and page re-entry
+                // agree with the menu selection.
+                uiStore.proxyColumns = 1
+                // FEATURE-PROXY-VIEWMODE END
+
                 updateConfig()
 
                 requests.trySend(ProxyDesign.Request.ReloadAll)
@@ -44,12 +57,21 @@ class ProxyMenu(
             R.id.doubles -> {
                 uiStore.proxyLine = 2
 
+                // FEATURE-PROXY-VIEWMODE BEGIN: see R.id.single.
+                uiStore.proxyColumns = 2
+                // FEATURE-PROXY-VIEWMODE END
+
                 updateConfig()
 
                 requests.trySend(ProxyDesign.Request.ReloadAll)
             }
             R.id.multiple -> {
                 uiStore.proxyLine = 3
+
+                // FEATURE-PROXY-VIEWMODE BEGIN: see R.id.single. 3 counts
+                // as multi-column for the header toggle ("单列").
+                uiStore.proxyColumns = 3
+                // FEATURE-PROXY-VIEWMODE END
 
                 updateConfig()
 

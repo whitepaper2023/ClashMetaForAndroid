@@ -49,6 +49,18 @@ class UiStore(context: Context) {
         defaultValue = 1,
     )
 
+    // FEATURE-PROXY-VIEWMODE BEGIN: proxy node grid columns, parallel
+    // to homeColumns and kept in sync with proxyLine: the ⋮ menu writes
+    // both on 1/2/3 selection, the header toggle writes both via
+    // ProxyActivity. The grid starts from this value on page entry;
+    // 3 is reachable only through the menu and counts as multi-column
+    // for the toggle button. Default 2.
+    var proxyColumns: Int by store.int(
+        key = "proxy_columns",
+        defaultValue = 2,
+    )
+    // FEATURE-PROXY-VIEWMODE END
+
     var proxyExcludeNotSelectable by store.boolean(
         key = "proxy_exclude_not_selectable",
         defaultValue = false,
