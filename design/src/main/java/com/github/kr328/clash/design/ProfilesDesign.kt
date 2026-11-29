@@ -107,8 +107,19 @@ class ProfilesDesign(context: Context) : Design<ProfilesDesign.Request>(context)
         // visible. Same trick as DomainNodeDesign's footnote
         // compensation. Runs once, in post{} after layout, on the main
         // thread; no background thread touches any View.
+        // The footer's bottom margin is set here in code, not in XML:
+        // data binding has no setter for layout_marginBottom (margins
+        // live on LayoutParams, not on the View), so binding it in XML
+        // failed kapt ("Cannot find a setter ... 'int'"). Reassigning
+        // layoutParams triggers a re-layout; the margin does not change
+        // the measured height, so the padding compensation below stays
+        // correct.
         binding.profilesDragHintView.post {
             val list = binding.mainList.recyclerList
+            binding.profilesDragHintView.layoutParams =
+                (binding.profilesDragHintView.layoutParams as ViewGroup.MarginLayoutParams).apply {
+                    bottomMargin = surface.insets.bottom
+                }
             val hintHeight = binding.profilesDragHintView.height
             if (hintHeight > 0) {
                 list.setPadding(

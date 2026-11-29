@@ -11,6 +11,7 @@ import android.graphics.Typeface
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.view.ViewGroup
 import android.widget.TextView
 import com.github.kr328.clash.design.adapter.DomainNodeAdapter
 import com.github.kr328.clash.design.adapter.DomainRow
@@ -110,6 +111,17 @@ class DomainNodeDesign(
             // the footnote height and the last row stays fully visible.
             // Runs once, in the same post{} as the top growth above, on
             // the main thread; no background thread touches any View.
+            // The footnote's bottom margin is set here in code, not in
+            // XML: data binding has no setter for layout_marginBottom
+            // (margins live on LayoutParams, not on the View), so binding
+            // it in XML failed kapt ("Cannot find a setter ... 'int'").
+            // Reassigning layoutParams triggers a re-layout; the margin
+            // does not change the measured height, so the padding
+            // compensation below stays correct.
+            binding.domainNodeFootnote.layoutParams =
+                (binding.domainNodeFootnote.layoutParams as ViewGroup.MarginLayoutParams).apply {
+                    bottomMargin = surface.insets.bottom
+                }
             val footnoteHeight = binding.domainNodeFootnote.height
             if (footnoteHeight > 0) {
                 list.setPadding(

@@ -101,11 +101,12 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|center_horizontal"
-            android:layout_marginBottom="@{self.surface.insets.bottom}"
             android:padding="8dp"
             android:text="@string/profiles_drag_hint"
             android:textColor="@color/color_bash_muted"
             android:textSize="13sp" />
+        <!-- Bottom margin is set in code (ProfilesDesign init):
+             data binding has no layout_marginBottom setter. -->
         <!-- FEATURE-HOME-REDESIGN-3.0 END -->
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </layout>
