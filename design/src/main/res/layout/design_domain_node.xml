@@ -74,7 +74,7 @@
                             android:layout_weight="1"
                             android:background="@null"
                             android:hint="@string/domain_node_search_hint"
-                            android:hintTextColor="@color/color_bash_muted"
+                            android:textColorHint="@color/color_bash_muted"
                             android:imeOptions="actionSearch"
                             android:inputType="text"
                             android:singleLine="true"
