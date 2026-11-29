@@ -188,6 +188,24 @@ class ProxyView(
         val delayWidth = state.rect.width().toFloat()
         val delayOffset = (paint.descent() + paint.ascent()) / 2
 
+        // FEATURE-PROXY-VIEWMODE BEGIN: the title lives on its own
+        // line and the chip lives on the subtitle line, so the title
+        // must never have the chip reserve subtracted: on a 3-column
+        // card (~120dp wide) mainTextWidth with the chip reserve is
+        // ~13dp and breakText returned 0, so node names drew nothing.
+        // titleWidth is the title line width (delay and text margins
+        // only). Below compactThreshold only 3-column cards take the
+        // compact path (title 14sp, subtitle 12sp, chip drawn only if
+        // it fits after the subtitle text); 1- and 2-column cards
+        // keep the exact previous path.
+        val titleWidth = (rightLimit -
+                leftX -
+                delayWidth -
+                state.config.textMargin * 2)
+            .coerceAtLeast(0f)
+
+        val compact = titleWidth < state.config.compactThreshold
+
         // measure the datacenter chip ("机房", fixed text: every live
         // node is a datacenter node; Proxy carries no host to classify
         // per node, so the residential style is kept for later use)
@@ -219,27 +237,35 @@ class ProxyView(
                 )
             .coerceAtLeast(0f)
 
-        // measure title text bounds (17sp)
-        paint.textSize = state.config.titleTextSize
+        // measure title text bounds (17sp, or 14sp in compact mode)
+        paint.textSize = if (compact) {
+            state.config.compactTitleTextSize
+        } else {
+            state.config.titleTextSize
+        }
         paint.color = state.controls
 
         val titleCount = paint.breakText(
             state.title,
             false,
-            mainTextWidth,
+            if (compact) titleWidth else mainTextWidth,
             null,
         )
 
         val titleOffset = (paint.descent() + paint.ascent()) / 2
 
-        // measure subtitle text bounds (14sp); its drawn width decides
-        // where the chip starts
-        paint.textSize = state.config.subtitleTextSize
+        // measure subtitle text bounds (14sp, or 12sp in compact
+        // mode); its drawn width decides where the chip starts
+        paint.textSize = if (compact) {
+            state.config.compactSubtitleTextSize
+        } else {
+            state.config.subtitleTextSize
+        }
 
         val subtitleCount = paint.breakText(
             state.subtitle,
             false,
-            mainTextWidth,
+            if (compact) titleWidth else mainTextWidth,
             null,
         )
 
@@ -261,7 +287,11 @@ class ProxyView(
 
         // draw title
         canvas.apply {
-            paint.textSize = state.config.titleTextSize
+            paint.textSize = if (compact) {
+                state.config.compactTitleTextSize
+            } else {
+                state.config.titleTextSize
+            }
             paint.color = state.controls
 
             val x = leftX
@@ -276,7 +306,11 @@ class ProxyView(
                 (height - state.config.layoutPadding * 2) / 3f * 2 - subtitleOffset
 
         canvas.apply {
-            paint.textSize = state.config.subtitleTextSize
+            paint.textSize = if (compact) {
+                state.config.compactSubtitleTextSize
+            } else {
+                state.config.subtitleTextSize
+            }
             paint.color = state.controls
 
             val x = leftX
@@ -284,8 +318,14 @@ class ProxyView(
             drawText(state.subtitle, 0, subtitleCount, x, subtitleBaselineY, paint)
         }
 
-        // draw datacenter chip right after the subtitle text
-        if (showChip) {
+        // draw datacenter chip right after the subtitle text; in
+        // compact mode only when it geometrically fits after the
+        // actual subtitle text, otherwise no chip is drawn and the
+        // subtitle keeps the full titleWidth
+        val chipFits = leftX + subtitleWidth + state.config.chipGap + chipWidth <=
+                rightLimit - delayWidth
+
+        if (showChip && (!compact || chipFits)) {
             val subtitleCenterY = subtitleBaselineY + subtitleOffset
             val chipLeft = leftX + subtitleWidth + state.config.chipGap
             val chipTop = subtitleCenterY - chipHeight / 2f
@@ -315,6 +355,7 @@ class ProxyView(
                 )
             }
         }
+        // FEATURE-PROXY-VIEWMODE END
         // FEATURE-HOME-REDESIGN-3.0 END
     }
 }

@@ -59,6 +59,16 @@ class ProxyViewConfig(val context: Context, var proxyLine: Int) {
     val chipTextColor = ContextCompat.getColor(context, R.color.color_bash_green_dark_text)
     // FEATURE-HOME-REDESIGN-3.0 END
 
+    // FEATURE-PROXY-VIEWMODE BEGIN: compact rendering for narrow
+    // (3-column) cards. Below compactThreshold the title/subtitle drop
+    // to 14sp/12sp so node names fit; see ProxyView.onDraw for the
+    // drawing path and why the chip reserve must not be subtracted
+    // from the title line.
+    val compactThreshold = dp(80f)
+    val compactTitleTextSize = sp(14f)
+    val compactSubtitleTextSize = sp(12f)
+    // FEATURE-PROXY-VIEWMODE END
+
     val layoutPadding = context.getPixels(R.dimen.proxy_layout_padding).toFloat()
     val contentPadding
         get() = if (proxyLine==2) context.getPixels(R.dimen.proxy_content_padding).toFloat() else context.getPixels(R.dimen.proxy_content_padding_grid3).toFloat()

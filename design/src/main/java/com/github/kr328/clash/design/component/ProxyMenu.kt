@@ -24,10 +24,19 @@ class ProxyMenu(
     fun show() {
         // FEATURE-PROXY-VIEWMODE: the header toggle can change columns
         // while the menu is closed, so re-apply the checked column on
-        // every open instead of only at construction.
-        menu.menu.findItem(R.id.single).isChecked = uiStore.proxyLine == 1
-        menu.menu.findItem(R.id.doubles).isChecked = uiStore.proxyLine == 2
-        menu.menu.findItem(R.id.multiple).isChecked = uiStore.proxyLine == 3
+        // every open instead of only at construction. AppCompat 1.4.2's
+        // MenuItemImpl.setChecked(boolean) ignores its boolean argument
+        // for an item in an exclusive group (checkableBehavior="single"
+        // in menu_proxy.xml) and always calls MenuBuilder's
+        // setExclusiveItemChecked, which checks this item and unchecks
+        // the group - so setChecked(false) on an exclusive item CHECKS
+        // it. Only the ONE matching item is ever set to true, exactly
+        // like the init block below.
+        when (uiStore.proxyLine) {
+            1 -> menu.menu.findItem(R.id.single).isChecked = true
+            2 -> menu.menu.findItem(R.id.doubles).isChecked = true
+            3 -> menu.menu.findItem(R.id.multiple).isChecked = true
+        }
 
         menu.show()
     }
