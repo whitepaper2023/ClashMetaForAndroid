@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: profile row restyled per
+     inner-profiles.html — drag handle left, 17sp bold name + 13sp second
+     line, green "currently in use" chip + 1dp green border on the active
+     row, 48x48dp menu button. The RadioButton active indicator is replaced
+     by the chip + border (same information, design language); the
+     traffic/expire/progress readouts are not drawn on this page any more
+     (the design row is two lines, 64dp) — the Profile model still
+     carries them, nothing else reads them from here. (a) The elapsed
+     readout is back, appended to the second line ("订阅 · x 分钟前",
+     not a separate right-aligned view); pending rows show only the
+     type + "(未保存)". Click (switch), long-press drag
+     (FEATURE-PROFORDER) and the menu wiring are unchanged. -->
 <layout xmlns:android="http://schemas.android.com/apk/res/android">
     <data>
         <variable
@@ -19,124 +31,110 @@
     </data>
 
     <RelativeLayout
-        android:elevation="5dp"
         android:id="@+id/root_view"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginVertical="5dp"
-        android:layout_marginHorizontal="@dimen/item_header_margin"
-        android:background="@drawable/bg_b"
-        android:foreground="?attr/selectableItemBackground"
+        android:layout_marginVertical="6dp"
+        android:layout_marginHorizontal="16dp"
+        android:background="@{profile.active ? @drawable/profiles_card_selected_bg : @drawable/profiles_card_bg}"
         android:clickable="true"
+        android:elevation="2dp"
         android:focusable="true"
-        android:minHeight="@dimen/item_min_height"
+        android:foreground="?attr/selectableItemBackground"
+        android:minHeight="64dp"
         android:nextFocusRight="@id/menu_view"
         android:onClick="@{clicked}">
 
-        <RadioButton
-            android:id="@+id/icon_view"
-            android:layout_width="@dimen/item_header_component_size"
-            android:layout_height="@dimen/item_header_component_size"
+        <!-- FEATURE-HOME-REDESIGN-3.0: drag handle, visual cue only for the
+             FEATURE-PROFORDER long-press drag (the whole row is the drag
+             target). Not clickable/focusable so it never intercepts the
+             row click or the drag. -->
+        <ImageView
+            android:id="@+id/drag_handle_view"
+            android:layout_width="20dp"
+            android:layout_height="18dp"
+            android:layout_alignParentStart="true"
             android:layout_centerVertical="true"
-            android:layout_marginHorizontal="@dimen/item_header_margin"
-            android:checked="@{profile.active}"
+            android:layout_marginStart="12dp"
             android:clickable="false"
+            android:contentDescription="@null"
             android:focusable="false"
-            android:gravity="center" />
+            android:src="@drawable/profiles_drag_handle" />
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_centerVertical="true"
-            android:layout_toStartOf="@id/elapsed_view"
-            android:layout_toEndOf="@id/icon_view"
+            android:layout_toStartOf="@id/active_chip_view"
+            android:layout_toEndOf="@id/drag_handle_view"
             android:orientation="vertical"
-            android:paddingVertical="@dimen/item_padding_vertical">
+            android:paddingVertical="10dp">
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="@{profile.name}"
-                android:textAppearance="@style/TextAppearance.MaterialComponents.Body1" />
+                android:textColor="@color/color_bash_ink"
+                android:textSize="17sp"
+                android:textStyle="bold" />
 
+            <!-- FEATURE-HOME-REDESIGN-3.0: (a) elapsed readout appended
+                 to the type word ("订阅 · x 分钟前"); pending rows show
+                 only the type + "(未保存)". currentTime is refreshed by
+                 the 1-minute ticker via ProfileAdapter.updateElapsed(). -->
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/item_text_margin"
-                android:text="@{profile.pending ? @string/format_type_unsaved(I18nKt.toString(profile.type, context)) : I18nKt.toString(profile.type, context)}"
-                android:textAppearance="@style/TextAppearance.MaterialComponents.Body2" />
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:orientation="horizontal"
-                >
-
-                <TextView
-                    android:textSize="12sp"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:visibility="@{profile.download &lt;2 ? View.GONE : View.VISIBLE}"
-                    android:text='@{profile.download >1  ?I18nKt.toBytesString(profile.download+profile.upload)+"/" :""}'
-                    android:textAppearance="@style/TextAppearance.MaterialComponents.Body1" />
-
-                <TextView
-                    android:textSize="12sp"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:visibility="@{profile.download &lt;2 ? View.GONE : View.VISIBLE}"
-                    android:text='@{profile.total >1 ?I18nKt.toBytesString(profile.total) : ""}'
-                    android:textAppearance="@style/TextAppearance.MaterialComponents.Body1" />
-            </LinearLayout>
-            <TextView
-                android:textSize="12sp"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:visibility="@{profile.expire==0 ? View.GONE : View.VISIBLE}"
-                android:text='@{profile.expire>0 ? I18nKt.toDateStr(profile.expire):""}'
-                android:textAppearance="@style/TextAppearance.MaterialComponents.Body1" />
-            <ProgressBar
-                style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:max="1000"
-                android:visibility="@{profile.total &lt; 2 ? View.GONE : View.VISIBLE}"
-                android:progress="@{profile.total>1 ?I18nKt.toProgress ((profile.download+profile.upload)/(profile.total/1000)) :0}"
-                />
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text='@{profile.pending ? @string/format_type_unsaved(I18nKt.toString(profile.type, context)) : I18nKt.toString(profile.type, context) + " · " + IntervalKt.elapsedIntervalString(currentTime.value - profile.updatedAt, context)}'
+                android:textColor="@color/color_bash_secondary"
+                android:textSize="13sp" />
         </LinearLayout>
 
+        <!-- FEATURE-HOME-REDESIGN-3.0: "currently in use" chip, only on the
+             active row. Text is ?attr/colorPrimary; the background drawable
+             is faded to ~10% in ProfileAdapter so the tint stays light in
+             both themes. -->
         <TextView
-            android:id="@+id/elapsed_view"
+            android:id="@+id/active_chip_view"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_centerVertical="true"
-            android:layout_marginEnd="@dimen/item_midden_margin"
+            android:layout_marginEnd="4dp"
             android:layout_toStartOf="@id/menu_view"
-            android:text="@{IntervalKt.elapsedIntervalString(currentTime.value - profile.updatedAt, context)}"
-            android:textAppearance="@style/TextAppearance.MaterialComponents.Tooltip" />
-
-        <View
-            android:layout_width="2dp"
-            android:layout_height="match_parent"
-            android:layout_toStartOf="@id/menu_view"
-            android:background="@color/color_clash_dark" />
+            android:background="@drawable/profiles_chip_active_bg"
+            android:paddingVertical="2dp"
+            android:paddingHorizontal="8dp"
+            android:text="@string/profile_active_chip"
+            android:textColor="?attr/colorPrimary"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="@{profile.active ? View.VISIBLE : View.GONE}" />
 
         <FrameLayout
             android:id="@+id/menu_view"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
+            android:contentDescription="@string/more"
             android:focusable="true"
+            android:minHeight="48dp"
             android:nextFocusLeft="@id/root_view"
             android:onClick="@{menu}">
 
             <View
-                android:layout_width="@dimen/item_tailing_component_size"
-                android:layout_height="@dimen/item_tailing_component_size"
-                android:layout_margin="@dimen/item_tailing_margin"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
                 android:background="@drawable/ic_baseline_more_vert" />
         </FrameLayout>
     </RelativeLayout>
 </layout>
+<!-- FEATURE-HOME-REDESIGN-3.0 END -->

@@ -63,4 +63,11 @@
     <item
         android:id="@+id/paste_proxy"
         android:title="@string/paste_proxy" />
+    <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: Providers entry. The 3.0 home rev6
+         buttons have no Providers entry, so it lives here instead of being
+         dropped. Plain action item, like paste_proxy. -->
+    <item
+        android:id="@+id/providers"
+        android:title="@string/providers" />
+    <!-- FEATURE-HOME-REDESIGN-3.0 END -->
 </menu>

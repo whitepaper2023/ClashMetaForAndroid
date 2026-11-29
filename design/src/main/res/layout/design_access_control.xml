@@ -37,10 +37,15 @@
                     android:layout_centerVertical="true"
                     android:layout_toStartOf="@id/search_view" />
 
+                <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: search icon 48x48dp
+                     touch target with 12dp padding (24dp icon visual,
+                     demo inner-blocked-apps.html); was 30dp
+                     (@dimen/item_tailing_component_size) with 5dp padding.
+                     Shared with the VPN access-control page; visual-only. -->
                 <ImageView
                     android:id="@+id/search_view"
-                    android:layout_width="@dimen/item_tailing_component_size"
-                    android:layout_height="@dimen/item_tailing_component_size"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:layout_centerVertical="true"
                     android:layout_marginStart="@dimen/item_tailing_margin"
                     android:layout_toStartOf="@id/menu_view"
@@ -48,13 +53,19 @@
                     android:clickable="true"
                     android:contentDescription="@string/search"
                     android:focusable="true"
-                    android:padding="@dimen/toolbar_image_action_padding"
+                    android:padding="12dp"
                     android:src="@drawable/ic_baseline_search" />
+                <!-- FEATURE-HOME-REDESIGN-3.0 END -->
 
+                <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: overflow menu icon
+                     48x48dp touch target with 12dp padding (24dp icon
+                     visual, demo inner-blocked-apps.html); was 30dp with
+                     5dp padding. Shared with the VPN access-control page;
+                     visual-only, menu contents and behaviour unchanged. -->
                 <ImageView
                     android:id="@+id/menu_view"
-                    android:layout_width="@dimen/item_tailing_component_size"
-                    android:layout_height="@dimen/item_tailing_component_size"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:layout_alignParentEnd="true"
                     android:layout_centerVertical="true"
                     android:layout_marginStart="@dimen/item_tailing_margin"
@@ -62,8 +73,9 @@
                     android:clickable="true"
                     android:contentDescription="@string/more"
                     android:focusable="true"
-                    android:padding="@dimen/toolbar_image_action_padding"
+                    android:padding="12dp"
                     android:src="@drawable/ic_baseline_more_vert" />
+                <!-- FEATURE-HOME-REDESIGN-3.0 END -->
             </RelativeLayout>
         </com.github.kr328.clash.design.view.ActivityBarLayout>
     </androidx.coordinatorlayout.widget.CoordinatorLayout>

@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layout xmlns:android="http://schemas.android.com/apk/res/android">
+<!-- FEATURE-HOME-REDESIGN-3.0: this row layout is shared with the VPN
+     access-control page (AccessControlActivity uses the same AppAdapter);
+     the changes below are visual-only, so both pages get the same 3.0
+     row language and no behaviour changes on either page. -->
+<layout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
     <data>
         <!-- FEATURE-SYSTEM-MARK: View import is required for the
              visibility expression below (a missing import broke the
@@ -22,15 +28,18 @@
         android:minHeight="@dimen/item_min_height"
         android:paddingEnd="@dimen/item_tailing_margin">
 
+        <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: app icon 48dp (demo
+             inner-blocked-apps.html); was 30dp (@dimen/item_header_component_size). -->
         <View
             android:id="@+id/icon_view"
-            android:layout_width="@dimen/item_header_component_size"
-            android:layout_height="@dimen/item_header_component_size"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_centerVertical="true"
             android:layout_marginHorizontal="@dimen/item_header_margin"
             android:background="@{app.icon}"
             android:clickable="false"
             android:focusable="false" />
+        <!-- FEATURE-HOME-REDESIGN-3.0 END -->
 
         <LinearLayout
             android:layout_width="wrap_content"
@@ -40,40 +49,81 @@
             android:layout_toEndOf="@id/icon_view"
             android:orientation="vertical">
 
+            <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: app name 17sp bold ink
+                 (demo inner-blocked-apps.html); was Body1 default
+                 (16sp, theme secondary text). -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@{app.label}"
-                android:textAppearance="@style/TextAppearance.MaterialComponents.Body1" />
+                android:textAppearance="@style/TextAppearance.MaterialComponents.Body1"
+                android:textColor="@color/color_bash_ink"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+            <!-- FEATURE-HOME-REDESIGN-3.0 END -->
 
+            <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: package name 13sp muted
+                 (demo inner-blocked-apps.html, second row); was Body2 default (14sp). -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/item_text_margin"
                 android:text="@{app.packageName}"
-                android:textAppearance="@style/TextAppearance.MaterialComponents.Body2" />
+                android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
+                android:textColor="@color/color_bash_muted"
+                android:textSize="13sp" />
+            <!-- FEATURE-HOME-REDESIGN-3.0 END -->
 
             <!-- FEATURE-SYSTEM-MARK: system-app marker. Reuses the
                  existing system_apps string (系统应用 in values-zh),
                  so no new string is needed. -->
+            <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: system tag restyled to
+                 the demo's deep-green pill (13sp bold
+                 @color/color_bash_green_dark_text on a 10%-green rounded
+                 background); text and visibility logic unchanged. -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/item_text_margin"
+                android:background="@drawable/blocked_system_tag"
+                android:paddingBottom="1dp"
+                android:paddingEnd="6dp"
+                android:paddingStart="6dp"
+                android:paddingTop="1dp"
                 android:text="@string/system_apps"
                 android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
+                android:textColor="@color/color_bash_green_dark_text"
+                android:textSize="13sp"
+                android:textStyle="bold"
                 android:visibility="@{app.systemApp ? View.VISIBLE : View.GONE}" />
+            <!-- FEATURE-HOME-REDESIGN-3.0 END -->
         </LinearLayout>
 
+        <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: switch replaces the old
+             checkbox look (demo inner-blocked-apps.html). Same
+             MaterialCheckBox class and same `selected` binding, so the
+             row-click toggle in AppAdapter is untouched; only the button
+             drawable changes. Visual 52x32dp from the drawable's
+             intrinsic size; the view is 48dp tall (minHeight) so the
+             touch area is >= 48dp, drawable centred by gravity. The
+             Material default tint is disabled (buttonTint @null +
+             useMaterialThemeColors false) so the green/grey track
+             colours come from the drawable itself; ON green is
+             ?attr/colorPrimary inside blocked_switch_on.xml. -->
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/switch_view"
-            android:layout_width="@dimen/item_tailing_component_size"
-            android:layout_height="@dimen/item_tailing_component_size"
+            android:layout_width="52dp"
+            android:layout_height="wrap_content"
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true"
+            android:button="@drawable/blocked_switch"
             android:checked="@{selected}"
             android:clickable="false"
             android:focusable="false"
-            android:gravity="center_horizontal|end" />
+            android:gravity="center_vertical"
+            android:minHeight="48dp"
+            app:buttonTint="@null"
+            app:useMaterialThemeColors="false" />
+        <!-- FEATURE-HOME-REDESIGN-3.0 END -->
     </RelativeLayout>
 </layout>

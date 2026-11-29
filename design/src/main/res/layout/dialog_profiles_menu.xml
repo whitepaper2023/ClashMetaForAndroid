@@ -16,6 +16,8 @@
         <import type="android.view.View" />
     </data>
 
+    <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: menu entries, order and visibility
+         rules unchanged; each row gets a 48dp minHeight touch floor. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -24,6 +26,7 @@
         <com.github.kr328.clash.design.view.LargeActionLabel
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:minHeight="48dp"
             android:onClick="@{() -> master.requestUpdate(self, profile)}"
             android:padding="@dimen/bottom_sheet_menu_items_padding"
             android:visibility="@{profile.imported &amp;&amp; profile.type != Type.File ? View.VISIBLE : View.GONE}"
@@ -33,6 +36,7 @@
         <com.github.kr328.clash.design.view.LargeActionLabel
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:minHeight="48dp"
             android:onClick="@{() -> master.requestEdit(self, profile)}"
             android:padding="@dimen/bottom_sheet_menu_items_padding"
             app:icon="@drawable/ic_baseline_edit"
@@ -41,6 +45,7 @@
         <com.github.kr328.clash.design.view.LargeActionLabel
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:minHeight="48dp"
             android:onClick="@{() -> master.requestDuplicate(self, profile)}"
             android:padding="@dimen/bottom_sheet_menu_items_padding"
             android:visibility="@{profile.imported ? View.VISIBLE : View.GONE}"
@@ -52,6 +57,7 @@
         <com.github.kr328.clash.design.view.LargeActionLabel
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:minHeight="48dp"
             android:onClick="@{() -> master.requestFilterNodes(self, profile)}"
             android:padding="@dimen/bottom_sheet_menu_items_padding"
             android:visibility="@{profile.imported ? View.VISIBLE : View.GONE}"
@@ -62,6 +68,7 @@
         <com.github.kr328.clash.design.view.LargeActionLabel
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:minHeight="48dp"
             android:onClick="@{() -> master.requestShareQrCode(self, profile)}"
             android:padding="@dimen/bottom_sheet_menu_items_padding"
             android:visibility="@{profile.imported &amp;&amp; profile.type == Type.Url &amp;&amp; !profile.source.isEmpty() ? View.VISIBLE : View.GONE}"
@@ -71,10 +78,12 @@
         <com.github.kr328.clash.design.view.LargeActionLabel
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:minHeight="48dp"
             android:onClick="@{() -> master.requestDelete(self, profile)}"
             android:padding="@dimen/bottom_sheet_menu_items_padding"
             android:theme="@style/ThemeOverlay.ControlColorError"
             app:icon="@drawable/ic_outline_delete"
             app:text="@string/delete" />
     </LinearLayout>
+    <!-- FEATURE-HOME-REDESIGN-3.0 END -->
 </layout>

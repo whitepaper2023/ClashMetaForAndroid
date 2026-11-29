@@ -1,50 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- FEATURE-HOME-REDESIGN-3.0: Bash 3.0 home (rev6), full rewrite.
+     Old elements removed: LargeActionCard running/proxy/profile cards,
+     LargeActionLabel entries (blocked apps / domain nodes / app nodes /
+     providers / settings). LargeActionCard/LargeActionLabel components
+     themselves are NOT deleted — dialog_files_menu.xml and
+     dialog_profiles_menu.xml still use them. Providers has no button
+     here any more; the proxy-page agent puts it in the proxy page
+     overflow menu. Layout is a fixed single screen (no ScrollView):
+     top bar, hero card, group chips + view-mode button, section
+     header + speed test, fixed 268dp node viewport, 2x3 bottom grid.
+     Small controls are 32dp tall visually inside a 48dp touch frame
+     (R6.5). All dynamic text is set from MainDesign, not from binding
+     expressions, so there is exactly one place that owns each string. -->
 <layout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <data>
         <variable
             name="self"
             type="com.github.kr328.clash.design.MainDesign" />
-        <variable
-            name="clashRunning"
-            type="boolean" />
-        <variable
-            name="forwarded"
-            type="String" />
-        <variable
-            name="currentNode"
-            type="String" />
-        <!-- FEATURE-RUNCARD-V2: the running card is four lines:
-             title "Running" alone, then node + type (eg "instabox-2
-             Datacenter"), then "IP Country/City", then bare traffic.
-             exitIpType is the datacenter/residential word ("" when
-             unknown) and exitIpAddr is "IP Country/City" ("" when no
-             exit IP is known). Never left null: data binding would
-             render a null variable as the literal text "null". -->
-        <variable
-            name="exitIpType"
-            type="String" />
-        <variable
-            name="exitIpAddr"
-            type="String" />
-        <variable
-            name="mode"
-            type="String" />
-        <variable
-            name="profileName"
-            type="String" />
-        <variable
-            name="colorClashStarted"
-            type="int" />
-        <variable
-            name="colorClashStopped"
-            type="int" />
-        <variable
-            name="hasProviders"
-            type="boolean" />
 
-        <import type="android.text.TextUtils" />
-        <import type="android.view.View" />
         <import type="com.github.kr328.clash.design.MainDesign.Request" />
     </data>
 
@@ -54,133 +28,615 @@
         android:paddingStart="@{self.surface.insets.start}"
         android:paddingEnd="@{self.surface.insets.end}">
 
-        <ScrollView
+        <LinearLayout
+            android:id="@+id/home_content"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:scrollbars="none">
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/home_padding_horizontal"
+            android:paddingTop="@{self.surface.insets.top}"
+            android:paddingBottom="@{self.surface.insets.bottom}">
 
+            <!-- Top bar: config name 18sp + green dot, subtitle 15sp,
+                 mode tabs 16sp on the right. -->
             <LinearLayout
+                android:id="@+id/home_top_bar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:animateLayoutChanges="true"
-                android:clipToPadding="false"
-                android:orientation="vertical"
-                android:paddingHorizontal="@dimen/main_padding_horizontal"
-                android:paddingTop="@{self.surface.insets.top}"
-                android:paddingBottom="@{self.surface.insets.bottom}">
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/home_control_touch_height"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <View
+                            android:id="@+id/active_dot_view"
+                            android:layout_width="8dp"
+                            android:layout_height="8dp"
+                            android:layout_marginEnd="6dp" />
+
+                        <TextView
+                            android:id="@+id/profile_name_view"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textColor="@color/color_bash_ink"
+                            android:textSize="18sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/subtitle_view"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:textColor="@color/color_bash_secondary"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <!-- Mode tabs. Each tab is a 32dp card in a 48dp touch
+                     frame; the active tab is raised (elevation) with
+                     green text, set from MainDesign.setMode. -->
+                <LinearLayout
+                    android:id="@+id/mode_tabs_row"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <FrameLayout
+                        android:id="@+id/mode_tab_rule_touch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/home_control_touch_height"
+                        android:onClick="@{() -> self.request(Request.SetModeRule)}"
+                        android:paddingVertical="8dp">
+
+                        <com.google.android.material.card.MaterialCardView
+                            android:id="@+id/mode_tab_rule_card"
+                            android:layout_width="wrap_content"
+                            android:layout_height="@dimen/home_control_visual_height"
+                            app:cardCornerRadius="@dimen/home_control_radius"
+                            app:cardElevation="0dp">
+
+                            <TextView
+                                android:id="@+id/mode_tab_rule"
+                                android:layout_width="wrap_content"
+                                android:layout_height="match_parent"
+                                android:gravity="center"
+                                android:paddingHorizontal="10dp"
+                                android:text="@string/rule"
+                                android:textSize="16sp" />
+                        </com.google.android.material.card.MaterialCardView>
+                    </FrameLayout>
+
+                    <FrameLayout
+                        android:id="@+id/mode_tab_global_touch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/home_control_touch_height"
+                        android:onClick="@{() -> self.request(Request.SetModeGlobal)}"
+                        android:paddingVertical="8dp">
+
+                        <com.google.android.material.card.MaterialCardView
+                            android:id="@+id/mode_tab_global_card"
+                            android:layout_width="wrap_content"
+                            android:layout_height="@dimen/home_control_visual_height"
+                            app:cardCornerRadius="@dimen/home_control_radius"
+                            app:cardElevation="0dp">
+
+                            <TextView
+                                android:id="@+id/mode_tab_global"
+                                android:layout_width="wrap_content"
+                                android:layout_height="match_parent"
+                                android:gravity="center"
+                                android:paddingHorizontal="10dp"
+                                android:text="@string/home_mode_global"
+                                android:textSize="16sp" />
+                        </com.google.android.material.card.MaterialCardView>
+                    </FrameLayout>
+
+                    <FrameLayout
+                        android:id="@+id/mode_tab_direct_touch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/home_control_touch_height"
+                        android:onClick="@{() -> self.request(Request.SetModeDirect)}"
+                        android:paddingVertical="8dp">
+
+                        <com.google.android.material.card.MaterialCardView
+                            android:id="@+id/mode_tab_direct_card"
+                            android:layout_width="wrap_content"
+                            android:layout_height="@dimen/home_control_visual_height"
+                            app:cardCornerRadius="@dimen/home_control_radius"
+                            app:cardElevation="0dp">
+
+                            <TextView
+                                android:id="@+id/mode_tab_direct"
+                                android:layout_width="wrap_content"
+                                android:layout_height="match_parent"
+                                android:gravity="center"
+                                android:paddingHorizontal="10dp"
+                                android:text="@string/home_mode_direct"
+                                android:textSize="16sp" />
+                        </com.google.android.material.card.MaterialCardView>
+                    </FrameLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Hero card: 68dp round power button centered, current
+                 node 18sp + chip + protocol, exit line, traffic line.
+                 No delay figure, no "running/stopped" text (rev3). -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/hero_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                app:cardBackgroundColor="?attr/colorSurface"
+                app:cardCornerRadius="@dimen/home_card_radius"
+                app:cardElevation="2dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:minHeight="@dimen/main_top_banner_height"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="8dp">
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingVertical="2dp">
+
+                        <com.google.android.material.card.MaterialCardView
+                            android:id="@+id/power_button_card"
+                            android:layout_width="@dimen/home_power_button_size"
+                            android:layout_height="@dimen/home_power_button_size"
+                            android:layout_gravity="center"
+                            android:onClick="@{() -> self.request(Request.ToggleStatus)}"
+                            app:cardCornerRadius="34dp"
+                            app:cardElevation="4dp">
+
+                            <ImageView
+                                android:id="@+id/power_button_icon"
+                                android:layout_width="@dimen/home_power_icon_size"
+                                android:layout_height="@dimen/home_power_icon_size"
+                                android:layout_gravity="center"
+                                android:contentDescription="@string/home_power_toggle"
+                                android:src="@drawable/ic_bash_power" />
+                        </com.google.android.material.card.MaterialCardView>
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:id="@+id/hero_node_row"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/hero_node_name"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textColor="@color/color_bash_ink"
+                            android:textSize="18sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/hero_chip"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_chip_datacenter"
+                            android:paddingHorizontal="6dp"
+                            android:paddingVertical="1dp"
+                            android:text="@string/exit_ip_datacenter"
+                            android:textColor="@color/color_bash_green_dark_text"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/hero_node_type"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:textColor="@color/color_bash_secondary"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/hero_exit_line"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center"
+                        android:textColor="@color/color_bash_muted"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/hero_traffic_line"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:textColor="@color/color_bash_muted"
+                        android:textSize="13sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Group chips + single action button ("分列"/"单列").
+                 Chips are built in code from the live config; the row
+                 is hidden when none of the three groups exists. -->
+            <LinearLayout
+                android:id="@+id/control_row"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/home_control_touch_height"
+                android:layout_marginTop="5dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/group_chip_row"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="horizontal" />
+
+                <FrameLayout
+                    android:id="@+id/view_mode_touch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/home_control_touch_height"
+                    android:onClick="@{() -> self.request(Request.ToggleHomeColumns)}"
+                    android:paddingVertical="8dp">
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/view_mode_card"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/home_control_visual_height"
+                        app:cardBackgroundColor="?attr/colorSurface"
+                        app:cardCornerRadius="@dimen/home_control_radius"
+                        app:cardElevation="1dp">
+
+                        <TextView
+                            android:id="@+id/view_mode_button"
+                            android:layout_width="wrap_content"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:paddingHorizontal="8dp"
+                            android:text="@string/home_split_columns"
+                            android:textColor="@color/color_bash_green_dark_text"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+                    </com.google.android.material.card.MaterialCardView>
+                </FrameLayout>
+            </LinearLayout>
+
+            <!-- Section header: "节点列表（N）" 17sp + speed test 17sp. -->
+            <LinearLayout
+                android:id="@+id/section_header"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/home_control_touch_height"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/node_list_title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textColor="@color/color_bash_secondary"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+
+                <FrameLayout
+                    android:id="@+id/speed_test_touch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/home_control_touch_height"
+                    android:onClick="@{() -> self.request(Request.TestHomeGroup)}"
+                    android:paddingVertical="8dp">
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/speed_test_card"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/home_control_visual_height"
+                        app:cardBackgroundColor="?attr/colorSurface"
+                        app:cardCornerRadius="@dimen/home_control_radius"
+                        app:cardElevation="1dp">
+
+                        <TextView
+                            android:id="@+id/speed_test_button"
+                            android:layout_width="wrap_content"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:paddingHorizontal="12dp"
+                            android:text="@string/home_speed_test"
+                            android:textColor="@color/color_bash_green_dark_text"
+                            android:textSize="17sp"
+                            android:textStyle="bold" />
+                    </com.google.android.material.card.MaterialCardView>
+                </FrameLayout>
+            </LinearLayout>
+
+            <!-- Node list: fixed 268dp viewport (4 rows / 8 cards),
+                 internally scrolling. Empty text reuses the proxy
+                 page's "no groups" string. -->
+            <FrameLayout
+                android:id="@+id/node_list_frame"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/home_node_list_height">
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/node_list_view"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scrollbars="none" />
+
+                <TextView
+                    android:id="@+id/node_list_empty"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:text="@string/proxy_empty_tips"
+                    android:textAppearance="@style/TextAppearance.MaterialComponents.Headline6"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <!-- Bottom 2x3 grid, 68dp each, icon 20dp, text 15sp.
+                 Order is fixed: blocked apps, domain nodes, app nodes /
+                 proxy, profiles, settings. -->
+            <LinearLayout
+                android:id="@+id/bottom_grid"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="7dp"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/home_bottom_button_height"
                     android:orientation="horizontal">
 
                     <FrameLayout
-                        android:layout_width="@dimen/large_item_header_layout_size"
-                        android:layout_height="@dimen/large_item_header_layout_size">
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="2dp"
+                        android:layout_weight="1">
 
-                        <View
-                            android:layout_width="@dimen/main_logo_size"
-                            android:layout_height="@dimen/main_logo_size"
-                            android:layout_gravity="center"
-                            android:background="@drawable/ic_clash" />
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:onClick="@{() -> self.request(Request.OpenBlockedApps)}"
+                            app:cardBackgroundColor="?attr/colorSurface"
+                            app:cardCornerRadius="12dp"
+                            app:cardElevation="1dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:gravity="center"
+                                android:orientation="vertical">
+
+                                <ImageView
+                                    android:layout_width="@dimen/home_bottom_icon_size"
+                                    android:layout_height="@dimen/home_bottom_icon_size"
+                                    android:src="@drawable/ic_outline_not_interested"
+                                    android:tint="@color/color_bash_secondary" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:text="@string/home_blocked_apps"
+                                    android:textColor="@color/color_bash_secondary"
+                                    android:textSize="15sp" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
                     </FrameLayout>
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/application_name"
-                        android:textAppearance="@style/TextAppearance.MaterialComponents.Headline6" />
+                    <FrameLayout
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="3dp"
+                        android:layout_marginEnd="3dp"
+                        android:layout_weight="1">
+
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:onClick="@{() -> self.request(Request.OpenDomainNodes)}"
+                            app:cardBackgroundColor="?attr/colorSurface"
+                            app:cardCornerRadius="12dp"
+                            app:cardElevation="1dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:gravity="center"
+                                android:orientation="vertical">
+
+                                <ImageView
+                                    android:layout_width="@dimen/home_bottom_icon_size"
+                                    android:layout_height="@dimen/home_bottom_icon_size"
+                                    android:src="@drawable/ic_baseline_dns"
+                                    android:tint="@color/color_bash_secondary" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:text="@string/domain_node_title"
+                                    android:textColor="@color/color_bash_secondary"
+                                    android:textSize="15sp" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+                    </FrameLayout>
+
+                    <FrameLayout
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="2dp"
+                        android:layout_weight="1">
+
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:onClick="@{() -> self.request(Request.OpenAppNodes)}"
+                            app:cardBackgroundColor="?attr/colorSurface"
+                            app:cardCornerRadius="12dp"
+                            app:cardElevation="1dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:gravity="center"
+                                android:orientation="vertical">
+
+                                <ImageView
+                                    android:layout_width="@dimen/home_bottom_icon_size"
+                                    android:layout_height="@dimen/home_bottom_icon_size"
+                                    android:src="@drawable/ic_baseline_vpn_lock"
+                                    android:tint="@color/color_bash_secondary" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:text="@string/home_app_nodes"
+                                    android:textColor="@color/color_bash_secondary"
+                                    android:textSize="15sp" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+                    </FrameLayout>
                 </LinearLayout>
 
-                <com.github.kr328.clash.design.view.LargeActionCard
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginVertical="@dimen/main_card_margin_vertical"
-                    android:onClick="@{() -> self.request(Request.ToggleStatus)}"
-                    android:theme="@style/AppThemeDark"
-                    app:cardBackgroundColor="@{clashRunning ? colorClashStarted : colorClashStopped}"
-                    app:icon="@{clashRunning ? @drawable/ic_outline_check_circle : @drawable/ic_outline_not_interested}"
-                    app:subtext="@{clashRunning ? (currentNode == null ? forwarded : (TextUtils.isEmpty(exitIpType) ? currentNode : currentNode + ' ' + exitIpType) + '\n' + (TextUtils.isEmpty(exitIpAddr) ? forwarded : exitIpAddr + '\n' + forwarded)) : @string/tap_to_start}"
-                    app:text="@{clashRunning ? @string/running : @string/stopped}">
-                    <requestFocus />
-                </com.github.kr328.clash.design.view.LargeActionCard>
+                    android:layout_height="@dimen/home_bottom_button_height"
+                    android:layout_marginTop="5dp"
+                    android:orientation="horizontal">
 
-                <com.github.kr328.clash.design.view.LargeActionCard
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginVertical="@dimen/main_card_margin_vertical"
-                    android:onClick="@{() -> self.request(Request.OpenProxy)}"
-                    android:visibility="@{clashRunning ? View.VISIBLE : View.GONE}"
-                    app:icon="@drawable/ic_baseline_apps"
-                    app:subtext="@{mode}"
-                    app:text="@string/proxy" />
+                    <FrameLayout
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="2dp"
+                        android:layout_weight="1">
 
-                <!-- FEATURE-1C BEGIN: homepage entry for app blocklist.
-                     Always visible: the page opens while stopped too
-                     (picks are stored and applied at the next load). -->
-                <com.github.kr328.clash.design.view.LargeActionLabel
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginVertical="@dimen/main_label_margin_vertical"
-                    android:onClick="@{() -> self.request(Request.OpenBlockedApps)}"
-                    app:icon="@drawable/ic_outline_not_interested"
-                    app:text="@string/blocked_packages" />
-                <!-- FEATURE-1C END -->
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:onClick="@{() -> self.request(Request.OpenProxy)}"
+                            app:cardBackgroundColor="?attr/colorSurface"
+                            app:cardCornerRadius="12dp"
+                            app:cardElevation="1dp">
 
-                <!-- FEATURE-DOMAINNODE BEGIN: homepage entry for domain
-                     designated nodes. Always visible: the page opens
-                     while stopped too (only picking a node needs a
-                     running Clash). Order (2026-11-02): after app block,
-                     before per-app nodes. -->
-                <com.github.kr328.clash.design.view.LargeActionLabel
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginVertical="@dimen/main_label_margin_vertical"
-                    android:onClick="@{() -> self.request(Request.OpenDomainNodes)}"
-                    app:icon="@drawable/ic_baseline_dns"
-                    app:text="@string/domain_node_title" />
-                <!-- FEATURE-DOMAINNODE END -->
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:gravity="center"
+                                android:orientation="vertical">
 
-                <!-- FEATURE-2B BEGIN: homepage entry for per-app nodes.
-                     Always visible: the page opens while stopped too
-                     (only picking a node needs a running Clash). -->
-                <com.github.kr328.clash.design.view.LargeActionLabel
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginVertical="@dimen/main_label_margin_vertical"
-                    android:onClick="@{() -> self.request(Request.OpenAppNodes)}"
-                    app:icon="@drawable/ic_baseline_vpn_lock"
-                    app:text="@string/app_node_packages" />
-                <!-- FEATURE-2B END -->
+                                <ImageView
+                                    android:layout_width="@dimen/home_bottom_icon_size"
+                                    android:layout_height="@dimen/home_bottom_icon_size"
+                                    android:src="@drawable/ic_baseline_apps"
+                                    android:tint="@color/color_bash_secondary" />
 
-                <com.github.kr328.clash.design.view.LargeActionCard
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginVertical="@dimen/main_card_margin_vertical"
-                    android:onClick="@{() -> self.request(Request.OpenProfiles)}"
-                    app:icon="@drawable/ic_baseline_view_list"
-                    app:subtext="@{profileName != null ? @string/format_profile_activated(profileName) : @string/not_selected}"
-                    app:text="@string/profile" />
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:text="@string/proxy"
+                                    android:textColor="@color/color_bash_secondary"
+                                    android:textSize="15sp" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+                    </FrameLayout>
 
-                <com.github.kr328.clash.design.view.LargeActionLabel
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:layout_marginVertical="@dimen/main_label_margin_vertical"
-                    android:onClick="@{() -> self.request(Request.OpenProviders)}"
-                    android:visibility="@{clashRunning &amp;&amp; hasProviders ? View.VISIBLE : View.GONE}"
-                    app:icon="@drawable/ic_baseline_swap_vertical_circle"
-                    app:text="@string/providers" />
+                    <FrameLayout
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="3dp"
+                        android:layout_marginEnd="3dp"
+                        android:layout_weight="1">
 
-                <com.github.kr328.clash.design.view.LargeActionLabel
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginVertical="@dimen/main_label_margin_vertical"
-                    android:onClick="@{() -> self.request(Request.OpenSettings)}"
-                    app:icon="@drawable/ic_baseline_settings"
-                    app:text="@string/settings" />
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:onClick="@{() -> self.request(Request.OpenProfiles)}"
+                            app:cardBackgroundColor="?attr/colorSurface"
+                            app:cardCornerRadius="12dp"
+                            app:cardElevation="1dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:gravity="center"
+                                android:orientation="vertical">
+
+                                <ImageView
+                                    android:layout_width="@dimen/home_bottom_icon_size"
+                                    android:layout_height="@dimen/home_bottom_icon_size"
+                                    android:src="@drawable/ic_baseline_view_list"
+                                    android:tint="@color/color_bash_secondary" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:text="@string/home_profiles"
+                                    android:textColor="@color/color_bash_secondary"
+                                    android:textSize="15sp" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+                    </FrameLayout>
+
+                    <FrameLayout
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="2dp"
+                        android:layout_weight="1">
+
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:onClick="@{() -> self.request(Request.OpenSettings)}"
+                            app:cardBackgroundColor="?attr/colorSurface"
+                            app:cardCornerRadius="12dp"
+                            app:cardElevation="1dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:gravity="center"
+                                android:orientation="vertical">
+
+                                <ImageView
+                                    android:layout_width="@dimen/home_bottom_icon_size"
+                                    android:layout_height="@dimen/home_bottom_icon_size"
+                                    android:src="@drawable/ic_baseline_settings"
+                                    android:tint="@color/color_bash_secondary" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:text="@string/settings"
+                                    android:textColor="@color/color_bash_secondary"
+                                    android:textSize="15sp" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+                    </FrameLayout>
+                </LinearLayout>
             </LinearLayout>
-        </ScrollView>
+        </LinearLayout>
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </layout>

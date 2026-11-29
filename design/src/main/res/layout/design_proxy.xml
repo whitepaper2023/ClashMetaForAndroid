@@ -52,38 +52,42 @@
                         android:layout_centerVertical="true"
                         android:layout_toStartOf="@id/url_test_layout" />
 
+                    <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: top-bar icons are 48dp touch
+                         targets (was 30dp); 14dp padding keeps the glyphs at
+                         the same 20dp rendered size as before. -->
                     <FrameLayout
                         android:id="@+id/url_test_layout"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:layout_centerVertical="true"
                         android:layout_marginStart="@dimen/item_tailing_margin"
                         android:layout_toStartOf="@id/menu_view">
 
                         <ImageView
                             android:id="@+id/url_test_view"
-                            android:layout_width="@dimen/item_tailing_component_size"
-                            android:layout_height="@dimen/item_tailing_component_size"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_gravity="center"
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:clickable="true"
                             android:contentDescription="@string/delay_test"
                             android:focusable="true"
                             android:onClick="@{() -> self.requestUrlTesting()}"
-                            android:padding="@dimen/toolbar_image_action_padding"
+                            android:padding="14dp"
                             android:src="@drawable/ic_baseline_flash_on" />
 
                         <ProgressBar
                             android:id="@+id/url_test_progress_view"
-                            android:layout_width="@dimen/item_tailing_component_size"
-                            android:layout_height="@dimen/item_tailing_component_size"
+                            android:layout_width="30dp"
+                            android:layout_height="30dp"
+                            android:layout_gravity="center"
                             android:visibility="gone" />
                     </FrameLayout>
 
                     <ImageView
                         android:id="@+id/menu_view"
-                        android:layout_width="@dimen/item_tailing_component_size"
-                        android:layout_height="@dimen/item_tailing_component_size"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:layout_alignParentEnd="true"
                         android:layout_centerVertical="true"
                         android:layout_marginStart="@dimen/item_tailing_margin"
@@ -91,20 +95,32 @@
                         android:clickable="true"
                         android:contentDescription="@string/more"
                         android:focusable="true"
-                        android:padding="@dimen/toolbar_image_action_padding"
+                        android:padding="14dp"
                         android:src="@drawable/ic_baseline_more_vert" />
+                    <!-- FEATURE-HOME-REDESIGN-3.0 END -->
 
                 </RelativeLayout>
             </com.github.kr328.clash.design.view.ActivityBarLayout>
 
+            <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: group tabs restyled per
+                 inner-proxy.html — surface-white strip, green selected text,
+                 green 2dp indicator. Text size 15sp is set in code
+                 (ProxyDesign.applyProxyTabTextSize) because TabLayout has no
+                 textSize attribute and styles.xml is owned by the home agent. -->
             <com.google.android.material.tabs.TabLayout
                 android:id="@+id/tab_layout_view"
                 android:layout_width="match_parent"
                 android:layout_height="@dimen/tab_layout_height"
                 android:alpha="0.96"
-                android:background="?android:windowBackground"
+                android:background="?attr/colorSurface"
                 app:tabBackground="@android:color/transparent"
-                app:tabMode="scrollable" />
+                app:tabIndicatorColor="@color/color_bash_green"
+                app:tabIndicatorHeight="2dp"
+                app:tabMode="scrollable"
+                app:tabPaddingEnd="14dp"
+                app:tabPaddingStart="14dp"
+                app:tabSelectedTextColor="@color/color_bash_green_dark_text"
+                app:tabTextColor="@color/color_bash_secondary" />
 
             <View
                 android:id="@+id/elevation_view"
@@ -113,6 +129,51 @@
                 android:alpha="0.96"
                 android:background="?android:windowBackground"
                 android:elevation="@dimen/tab_layout_elevation" />
+
+            <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: node list header — live count
+                 plus speed-test button. Fixed 56dp tall; the page list top
+                 inset in ProxyPageAdapter accounts for this exact height. -->
+            <LinearLayout
+                android:id="@+id/proxy_list_header_view"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:alpha="0.96"
+                android:background="?attr/colorSurface"
+                android:gravity="center_vertical"
+                android:minHeight="48dp"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp">
+
+                <TextView
+                    android:id="@+id/proxy_list_title_view"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/color_bash_secondary"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/proxy_speed_test_view"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:minWidth="0dp"
+                    android:onClick="@{() -> self.requestUrlTesting()}"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="@string/delay_test"
+                    android:textAllCaps="false"
+                    android:textColor="@color/color_bash_green_dark_text"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    app:backgroundTint="?attr/colorSurface"
+                    app:cornerRadius="6dp" />
+            </LinearLayout>
+            <!-- FEATURE-HOME-REDESIGN-3.0 END -->
         </LinearLayout>
 
         <FrameLayout
@@ -121,6 +182,11 @@
             android:layout_gravity="end|bottom"
             android:paddingBottom="@{self.surface.insets.bottom}">
 
+            <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: speed-test FAB — explicit 56dp
+                 (fabSize normal) with the primary green fill per
+                 inner-proxy.html; the icon tint (colorOnPrimary) is set in
+                 ProxyDesign init. Tapping it runs the existing whole-group
+                 test via requestUrlTesting(), same as the top-bar icon. -->
             <com.google.android.material.floatingactionbutton.FloatingActionButton
                 android:id="@+id/url_test_float_view"
                 android:layout_width="wrap_content"
@@ -128,7 +194,10 @@
                 android:layout_margin="@dimen/item_tailing_margin"
                 android:contentDescription="@string/delay_test"
                 android:onClick="@{() -> self.requestUrlTesting()}"
-                android:src="@drawable/ic_baseline_flash_on" />
+                android:src="@drawable/ic_baseline_flash_on"
+                app:backgroundTint="?attr/colorPrimary"
+                app:fabSize="normal" />
+            <!-- FEATURE-HOME-REDESIGN-3.0 END -->
         </FrameLayout>
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </layout>

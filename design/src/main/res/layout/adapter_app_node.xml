@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layout xmlns:android="http://schemas.android.com/apk/res/android">
+<!-- FEATURE-HOME-REDESIGN-3.0 BEGIN (whole file): 3.0 visual only
+     (inner-app-node.html). Row keeps the real structure — app icon,
+     app name / package name / node lines, system pill, MaterialCheckBox
+     at the end (no demo chevron) — only the visuals change: 48dp icon,
+     17sp bold ink name, 13sp muted package, node line dark-green bold
+     when a node is set (styled in AppNodeAdapter), deep-green pill for
+     the system marker, 48dp checkbox. Ids, variable names and click
+     behaviour unchanged. -->
+<layout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
     <data>
         <!-- FEATURE-SYSTEM-MARK: View import required for the marker
              visibility expression (see adapter_app.xml note). -->
@@ -24,15 +33,18 @@
         android:minHeight="@dimen/item_min_height"
         android:paddingEnd="@dimen/item_tailing_margin">
 
+        <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: app icon 48dp (demo
+             inner-app-node.html); was 30dp (@dimen/item_header_component_size). -->
         <View
             android:id="@+id/icon_view"
-            android:layout_width="@dimen/item_header_component_size"
-            android:layout_height="@dimen/item_header_component_size"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_centerVertical="true"
             android:layout_marginHorizontal="@dimen/item_header_margin"
             android:background="@{app.icon}"
             android:clickable="false"
             android:focusable="false" />
+        <!-- FEATURE-HOME-REDESIGN-3.0 END -->
 
         <LinearLayout
             android:layout_width="wrap_content"
@@ -42,46 +54,91 @@
             android:layout_toEndOf="@id/icon_view"
             android:orientation="vertical">
 
+            <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: app name 17sp bold ink
+                 (demo inner-app-node.html); was Body1 default (16sp,
+                 theme text). -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@{app.label}"
-                android:textAppearance="@style/TextAppearance.MaterialComponents.Body1" />
+                android:textAppearance="@style/TextAppearance.MaterialComponents.Body1"
+                android:textColor="@color/color_bash_ink"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+            <!-- FEATURE-HOME-REDESIGN-3.0 END -->
 
+            <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: package name 13sp muted
+                 (demo inner-app-node.html, second row); was Body2 default (14sp). -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/item_text_margin"
                 android:text="@{app.packageName}"
-                android:textAppearance="@style/TextAppearance.MaterialComponents.Body2" />
+                android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
+                android:textColor="@color/color_bash_muted"
+                android:textSize="13sp" />
+            <!-- FEATURE-HOME-REDESIGN-3.0 END -->
 
+            <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: node line 13sp muted by
+                 default; AppNodeAdapter recolors it dark-green bold when
+                 a node is set (demo inner-app-node.html: specified node
+                 in #14603a). Id added for that styling; text and binding
+                 unchanged. -->
             <TextView
+                android:id="@+id/node_view"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/item_text_margin"
                 android:text="@{node}"
-                android:textAppearance="@style/TextAppearance.MaterialComponents.Body2" />
+                android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
+                android:textColor="@color/color_bash_muted"
+                android:textSize="13sp" />
+            <!-- FEATURE-HOME-REDESIGN-3.0 END -->
 
             <!-- FEATURE-SYSTEM-MARK: same marker as the blocklist rows,
                  so the system-apps toggle's effect is visible per row. -->
+            <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: system tag restyled to
+                 the demo's deep-green pill (13sp bold
+                 @color/color_bash_green_dark_text on
+                 @drawable/blocked_system_tag, same as adapter_app.xml);
+                 text and visibility logic unchanged. -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/item_text_margin"
+                android:background="@drawable/blocked_system_tag"
+                android:paddingBottom="1dp"
+                android:paddingEnd="6dp"
+                android:paddingStart="6dp"
+                android:paddingTop="1dp"
                 android:text="@string/system_apps"
                 android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
+                android:textColor="@color/color_bash_green_dark_text"
+                android:textSize="13sp"
+                android:textStyle="bold"
                 android:visibility="@{app.systemApp ? View.VISIBLE : View.GONE}" />
+            <!-- FEATURE-HOME-REDESIGN-3.0 END -->
         </LinearLayout>
 
+        <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: checkbox wrap_content so
+             the glyph sits at the row's right edge (a CompoundButton
+             ignores horizontal gravity when drawing its button drawable,
+             so a 48dp box left the glyph ~24dp off the edge). The box
+             itself is not clickable/focusable — the row tap opens the
+             picker, so the row stays the 48dp touch target. Tint is
+             @color/appnode_checkbox_tint: checked green, unchecked muted
+             grey (demo inner-app-node.html). -->
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/switch_view"
-            android:layout_width="@dimen/item_tailing_component_size"
-            android:layout_height="@dimen/item_tailing_component_size"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true"
             android:checked="@{selected}"
             android:clickable="false"
             android:focusable="false"
-            android:gravity="center_horizontal|end" />
+            app:buttonTint="@color/appnode_checkbox_tint" />
+        <!-- FEATURE-HOME-REDESIGN-3.0 END -->
     </RelativeLayout>
 </layout>
+<!-- FEATURE-HOME-REDESIGN-3.0 END -->

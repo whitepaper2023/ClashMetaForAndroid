@@ -18,6 +18,13 @@
             layout="@layout/common_recycler_list"
             app:insets="@{self.surface.insets}" />
 
+        <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: 3.0 visual only (inner-domain-node.html).
+             Bar background is theme surface, set in code (DomainNodeDesign
+             init: ActivityBarLayout's own init overwrites android:background
+             in XML, so XML alone would not take effect); search is a 48dp
+             surface card with a search icon; Add stays wrap_content and
+             left-aligned per the real layout (not the demo's full-width button).
+             Business logic (add/edit/delete/search/prune/toast) untouched. -->
         <com.github.kr328.clash.design.view.ActivityBarLayout
             android:id="@+id/activity_bar_layout"
             android:layout_width="match_parent"
@@ -34,25 +41,78 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content" />
 
-                <androidx.appcompat.widget.AppCompatEditText
-                    android:id="@+id/domain_node_search_input"
+                <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="48dp"
                     android:layout_marginHorizontal="16dp"
                     android:layout_marginBottom="8dp"
-                    android:hint="@string/domain_node_search_hint"
-                    android:imeOptions="actionSearch"
-                    android:inputType="text"
-                    android:singleLine="true" />
+                    android:minHeight="48dp"
+                    app:cardBackgroundColor="?attr/colorSurface"
+                    app:cardCornerRadius="10dp"
+                    app:cardElevation="2dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_marginStart="12dp"
+                            android:contentDescription="@string/search"
+                            android:src="@drawable/ic_baseline_search"
+                            android:tint="@color/color_bash_muted" />
+
+                        <androidx.appcompat.widget.AppCompatEditText
+                            android:id="@+id/domain_node_search_input"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginStart="8dp"
+                            android:layout_marginEnd="12dp"
+                            android:layout_weight="1"
+                            android:background="@null"
+                            android:hint="@string/domain_node_search_hint"
+                            android:hintTextColor="@color/color_bash_muted"
+                            android:imeOptions="actionSearch"
+                            android:inputType="text"
+                            android:singleLine="true"
+                            android:textColor="@color/color_bash_ink"
+                            android:textSize="15sp" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/domain_node_add_button"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_gravity="start"
                     android:layout_marginHorizontal="16dp"
                     android:layout_marginBottom="8dp"
-                    android:text="@string/domain_node_add" />
+                    android:minHeight="48dp"
+                    android:paddingHorizontal="20dp"
+                    android:text="@string/domain_node_add"
+                    android:textColor="@android:color/white"
+                    android:textSize="15sp"
+                    app:backgroundTint="?attr/colorPrimary"
+                    app:cornerRadius="10dp"
+                    app:icon="@drawable/ic_baseline_add"
+                    app:iconPadding="6dp"
+                    app:iconTint="@android:color/white" />
             </LinearLayout>
         </com.github.kr328.clash.design.view.ActivityBarLayout>
+
+        <TextView
+            android:id="@+id/domain_node_footnote"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="@{self.surface.insets.bottom}"
+            android:padding="8dp"
+            android:text="@string/domain_node_saved"
+            android:textColor="@color/color_bash_muted"
+            android:textSize="13sp" />
+        <!-- FEATURE-HOME-REDESIGN-3.0 END -->
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </layout>

@@ -39,6 +39,9 @@
                     android:layout_centerVertical="true"
                     android:layout_toStartOf="@id/update_layout" />
 
+                <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: "update all" keeps its
+                     behavior (visibility driven by ProfilesDesign.patchProfiles);
+                     48x48dp touch target, 24dp icon centered via 12dp padding. -->
                 <FrameLayout
                     android:id="@+id/update_layout"
                     android:layout_width="wrap_content"
@@ -48,24 +51,29 @@
 
                     <ImageView
                         android:id="@+id/update_view"
-                        android:layout_width="@dimen/item_tailing_component_size"
-                        android:layout_height="@dimen/item_tailing_component_size"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:layout_gravity="end|center_vertical"
                         android:layout_marginStart="@dimen/item_tailing_margin"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:clickable="true"
-                        android:contentDescription="@string/_new"
+                        android:contentDescription="@string/update_all"
                         android:focusable="true"
+                        android:minHeight="48dp"
                         android:onClick="@{() -> self.requestUpdateAll()}"
-                        android:padding="@dimen/toolbar_image_action_padding"
+                        android:padding="12dp"
                         android:src="@drawable/ic_baseline_sync"
                         android:visibility="gone" />
                 </FrameLayout>
+                <!-- FEATURE-HOME-REDESIGN-3.0 END -->
 
+                <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: "+" create button, same
+                     requestCreate() behavior; 48x48dp touch target, 24dp icon
+                     centered via 12dp padding. -->
                 <ImageView
                     android:id="@+id/add_view"
-                    android:layout_width="@dimen/item_tailing_component_size"
-                    android:layout_height="@dimen/item_tailing_component_size"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:layout_alignParentEnd="true"
                     android:layout_centerVertical="true"
                     android:layout_gravity="end|center_vertical"
@@ -74,11 +82,30 @@
                     android:clickable="true"
                     android:contentDescription="@string/_new"
                     android:focusable="true"
+                    android:minHeight="48dp"
                     android:onClick="@{() -> self.requestCreate()}"
-                    android:padding="@dimen/toolbar_image_action_padding"
+                    android:padding="12dp"
                     android:src="@drawable/ic_baseline_add" />
+                <!-- FEATURE-HOME-REDESIGN-3.0 END -->
 
             </RelativeLayout>
         </com.github.kr328.clash.design.view.ActivityBarLayout>
+
+        <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: (d) drag hint footer. Same
+             pattern as the domain-node footnote (bottom-anchored small
+             muted text); the list's bottom padding is lifted by exactly
+             the footer height in ProfilesDesign init, so the last row is
+             never covered. -->
+        <TextView
+            android:id="@+id/profiles_drag_hint_view"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="@{self.surface.insets.bottom}"
+            android:padding="8dp"
+            android:text="@string/profiles_drag_hint"
+            android:textColor="@color/color_bash_muted"
+            android:textSize="13sp" />
+        <!-- FEATURE-HOME-REDESIGN-3.0 END -->
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </layout>

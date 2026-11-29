@@ -18,6 +18,14 @@
             layout="@layout/common_recycler_list"
             app:insets="@{self.surface.insets}" />
 
+        <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: 3.0 visual only (inner-app-node.html).
+             Title row + ⋮ menu + search card. Bar background is theme
+             surface, set in code (AppNodeDesign init: ActivityBarLayout's
+             own init overwrites android:background in XML, so XML alone
+             would not take effect); search is a 48dp surface card with a
+             search icon, same pattern as design_domain_node.xml.
+             Ids and business logic (menu toggle, search filter, list
+             padding growth) untouched. -->
         <com.github.kr328.clash.design.view.ActivityBarLayout
             android:id="@+id/activity_bar_layout"
             android:layout_width="match_parent"
@@ -44,10 +52,15 @@
                         android:layout_centerVertical="true"
                         android:layout_toStartOf="@id/menu_view" />
 
+                    <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: ⋮ icon 48x48dp
+                         touch target with 12dp padding (24dp icon visual,
+                         demo inner-app-node.html); was 30dp
+                         (@dimen/item_tailing_component_size) with 5dp
+                         padding. Menu contents and behaviour unchanged. -->
                     <ImageView
                         android:id="@+id/menu_view"
-                        android:layout_width="@dimen/item_tailing_component_size"
-                        android:layout_height="@dimen/item_tailing_component_size"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:layout_alignParentEnd="true"
                         android:layout_centerVertical="true"
                         android:layout_marginStart="@dimen/item_tailing_margin"
@@ -55,21 +68,54 @@
                         android:clickable="true"
                         android:contentDescription="@string/more"
                         android:focusable="true"
-                        android:padding="@dimen/toolbar_image_action_padding"
+                        android:padding="12dp"
                         android:src="@drawable/ic_baseline_more_vert" />
+                    <!-- FEATURE-HOME-REDESIGN-3.0 END -->
                 </RelativeLayout>
 
-                <androidx.appcompat.widget.AppCompatEditText
-                    android:id="@+id/app_node_search_input"
+                <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="48dp"
                     android:layout_marginHorizontal="16dp"
                     android:layout_marginBottom="8dp"
-                    android:hint="@string/app_node_search_hint"
-                    android:imeOptions="actionSearch"
-                    android:inputType="text"
-                    android:singleLine="true" />
+                    android:minHeight="48dp"
+                    app:cardBackgroundColor="?attr/colorSurface"
+                    app:cardCornerRadius="10dp"
+                    app:cardElevation="2dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_marginStart="12dp"
+                            android:contentDescription="@string/search"
+                            android:src="@drawable/ic_baseline_search"
+                            android:tint="@color/color_bash_muted" />
+
+                        <androidx.appcompat.widget.AppCompatEditText
+                            android:id="@+id/app_node_search_input"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginStart="8dp"
+                            android:layout_marginEnd="12dp"
+                            android:layout_weight="1"
+                            android:background="@null"
+                            android:hint="@string/app_node_search_hint"
+                            android:hintTextColor="@color/color_bash_muted"
+                            android:imeOptions="actionSearch"
+                            android:inputType="text"
+                            android:singleLine="true"
+                            android:textColor="@color/color_bash_ink"
+                            android:textSize="15sp" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
         </com.github.kr328.clash.design.view.ActivityBarLayout>
+        <!-- FEATURE-HOME-REDESIGN-3.0 END -->
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </layout>

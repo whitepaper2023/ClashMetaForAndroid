@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layout xmlns:android="http://schemas.android.com/apk/res/android">
+<!-- FEATURE-HOME-REDESIGN-3.0 BEGIN (whole file): 3.0 visual only
+     (inner-domain-node.html). Row is a surface card: domain 17sp bold,
+     second line "type → target" 14sp with the target name in dark green,
+     grey close icon (48dp touch target via padding) on the right.
+     FIX-DOMAINNODE-ALIGN kept: the two text lines share one LinearLayout
+     with layout_alignParentStart, so their left edges stay identical.
+     Ids, variable names and click behaviour unchanged. -->
+<layout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
     <data>
         <import type="android.view.View" />
 
@@ -8,58 +16,78 @@
             type="String" />
         <variable
             name="detail"
-            type="String" />
+            type="CharSequence" />
         <variable
             name="stale"
             type="boolean" />
     </data>
 
-    <RelativeLayout
+    <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/selectableItemBackground"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="12dp"
         android:clickable="true"
         android:focusable="true"
-        android:minHeight="@dimen/item_min_height"
-        android:paddingEnd="@dimen/item_tailing_margin">
+        android:foreground="?attr/selectableItemBackground"
+        app:cardBackgroundColor="?attr/colorSurface"
+        app:cardCornerRadius="10dp"
+        app:cardElevation="2dp">
 
-        <LinearLayout
-            android:layout_width="wrap_content"
+        <RelativeLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_alignParentStart="true"
-            android:layout_centerVertical="true"
-            android:layout_marginHorizontal="@dimen/item_header_margin"
-            android:layout_toStartOf="@id/delete_view"
-            android:orientation="vertical">
+            android:minHeight="@dimen/item_min_height"
+            android:paddingEnd="6dp">
 
-            <TextView
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@{pattern}"
-                android:textAppearance="@style/TextAppearance.MaterialComponents.Body1" />
+                android:layout_alignParentStart="true"
+                android:layout_centerVertical="true"
+                android:layout_marginHorizontal="@dimen/item_header_margin"
+                android:layout_toStartOf="@id/delete_view"
+                android:orientation="vertical">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/item_text_margin"
-                android:text="@{detail}"
-                android:textAppearance="@style/TextAppearance.MaterialComponents.Body2" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@{pattern}"
+                    android:textColor="@color/color_bash_ink"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/item_text_margin"
-                android:text="@string/domain_node_stale"
-                android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
-                android:visibility="@{stale ? View.VISIBLE : View.GONE}" />
-        </LinearLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/item_text_margin"
+                    android:text="@{detail}"
+                    android:textColor="@color/color_bash_secondary"
+                    android:textSize="14sp" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/delete_view"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_alignParentEnd="true"
-            android:layout_centerVertical="true"
-            android:text="@string/delete" />
-    </RelativeLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/item_text_margin"
+                    android:text="@string/domain_node_stale"
+                    android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
+                    android:visibility="@{stale ? View.VISIBLE : View.GONE}" />
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/delete_view"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_alignParentEnd="true"
+                android:layout_centerVertical="true"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="@string/delete"
+                android:focusable="true"
+                android:padding="14dp"
+                android:src="@drawable/ic_baseline_close"
+                android:tint="@color/color_bash_muted" />
+        </RelativeLayout>
+    </com.google.android.material.card.MaterialCardView>
 </layout>
+<!-- FEATURE-HOME-REDESIGN-3.0 END -->
