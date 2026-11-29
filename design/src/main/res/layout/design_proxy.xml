@@ -189,6 +189,7 @@
                         android:id="@+id/proxy_view_mode_card"
                         android:layout_width="wrap_content"
                         android:layout_height="@dimen/home_control_visual_height"
+                        android:layout_gravity="center_vertical"
                         app:cardBackgroundColor="?attr/colorSurface"
                         app:cardCornerRadius="@dimen/home_control_radius"
                         app:cardElevation="1dp">
