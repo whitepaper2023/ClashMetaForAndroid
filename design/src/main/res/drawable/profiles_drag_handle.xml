@@ -1,0 +1,12 @@
+<!-- FEATURE-HOME-REDESIGN-3.0: drag handle for profile rows. Visual cue only
+     (FEATURE-PROFORDER long-press drag lives on the whole row); 6 dots, 2x3,
+     same geometry as the design draft (12x18 viewBox, r=2.2). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="12dp"
+    android:height="18dp"
+    android:viewportWidth="12"
+    android:viewportHeight="18">
+    <path
+        android:fillColor="@color/color_bash_muted"
+        android:pathData="M0.8,3 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0 M6.8,3 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0 M0.8,9 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0 M6.8,9 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0 M0.8,15 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0 M6.8,15 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
+</vector>

@@ -1,13 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="color_clash_light">#1e4376</color>
-    <color name="color_clash_dark">#1976d2</color>
+    <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: Bash 3.0 home (rev6) palette.
+         color_clash_light is now the rev6 deep green #1e7a4c (was
+         #1e4376); it flows into colorPrimary everywhere, so the whole
+         app theme follows the new green. color_light_background is the
+         rev6 cold light-grey #e9ebee (was #FFFAFAFA). Dark background
+         stays #FF121212; see values-night/colors.xml for dark variants. -->
+    <color name="color_clash_light">#1e7a4c</color>
+    <!-- FEATURE-HOME-REDESIGN-3.0: dark-theme primary. #238655 keeps
+         the green readable on #121212 (4.11:1) and white text on it is
+         4.55:1, above 4.5:1 — the old #1976d2 blue was 4.60:1 and the
+         first 3.0 value #2E9E66 was only 3.39:1 white-on-green. Kept in
+         values/ (not values-night/) because only the dark themes
+         reference color_clash_dark. -->
+    <color name="color_clash_dark">#238655</color>
     <color name="color_system_ui_overlay">#50000000</color>
-    <color name="color_light_background">#FFFAFAFA</color>
+    <color name="color_light_background">#e9ebee</color>
     <color name="color_dark_background">#FF121212</color>
     <color name="color_dark_surface">#FF202020</color>
     <color name="color_light_clash_stopped">#FF808080</color>
     <color name="color_light_control_disabled">#FFD3D3D3</color>
     <color name="color_dark_control_disabled">#FF808080</color>
     <color name="color_error">#FFB00020</color>
+
+    <!-- FEATURE-HOME-REDESIGN-3.0: Bash 3.0 home colors (rev6).
+         Names are shared with the other 3.0 agents — do not rename. -->
+    <color name="color_bash_green">#1e7a4c</color>
+    <!-- Small dark-green text on light surfaces: 7.60:1 on white,
+         6.36:1 on #e9ebee. -->
+    <color name="color_bash_green_dark_text">#14603a</color>
+    <!-- Datacenter chip: 10% green over the card surface. -->
+    <color name="color_bash_chip_datacenter_bg">#1A1E7A4C</color>
+    <!-- Residential chip (amber): 6.37:1 text on bg in light theme.
+         All live nodes are datacenter today; the style is kept ready. -->
+    <color name="color_bash_chip_residential_bg">#FEF3C7</color>
+    <color name="color_bash_chip_residential_text">#92400e</color>
+    <color name="color_bash_ink">#1C1C1E</color>
+    <color name="color_bash_secondary">#3A3A3C</color>
+    <!-- Muted text: 5.07:1 on #e9ebee. -->
+    <color name="color_bash_muted">#5F6368</color>
+    <color name="color_bash_power_off_bg">#D1D1D6</color>
+    <color name="color_bash_power_off_icon">#8E8E93</color>
+    <!-- Inactive group chip / mode-tab container tint. -->
+    <color name="color_bash_chip_inactive_bg">#0A000000</color>
+    <!-- FEATURE-HOME-REDESIGN-3.0 END -->
 </resources>

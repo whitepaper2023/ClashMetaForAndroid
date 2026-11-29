@@ -63,6 +63,31 @@
     <dimen name="main_logo_size">50dp</dimen>
     <dimen name="main_top_banner_height">90dp</dimen>
 
+    <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: Bash 3.0 home (rev6) sizes.
+         Node viewport 268dp = 4 rows x 64dp + 3 x 4dp gaps, so one
+         screen shows exactly 4 rows (1 column) or 8 cards (2 columns).
+         Small controls (group chips, mode tabs, view-mode and speed
+         test buttons) are 32dp tall visually; their touch area is
+         padded out to 48dp by the wrapping touch frame in the layout
+         (R6.5: visual stays 30-32dp, touch target is 48dp). -->
+    <dimen name="home_padding_horizontal">16dp</dimen>
+    <dimen name="home_power_button_size">68dp</dimen>
+    <dimen name="home_power_icon_size">30dp</dimen>
+    <dimen name="home_node_row_height">64dp</dimen>
+    <dimen name="home_node_list_height">268dp</dimen>
+    <dimen name="home_node_gap">4dp</dimen>
+    <dimen name="home_node_grid_gap_horizontal">6dp</dimen>
+    <dimen name="home_control_visual_height">32dp</dimen>
+    <dimen name="home_control_touch_height">48dp</dimen>
+    <dimen name="home_bottom_button_height">68dp</dimen>
+    <dimen name="home_bottom_icon_size">20dp</dimen>
+    <dimen name="home_card_radius">16dp</dimen>
+    <dimen name="home_node_radius">10dp</dimen>
+    <dimen name="home_node_stroke_width">2dp</dimen>
+    <dimen name="home_chip_radius">4dp</dimen>
+    <dimen name="home_control_radius">6dp</dimen>
+    <!-- FEATURE-HOME-REDESIGN-3.0 END -->
+
     <!--  Proxy Design -->
     <dimen name="proxy_layout_padding">3dp</dimen>
     <dimen name="proxy_content_padding">15dp</dimen>

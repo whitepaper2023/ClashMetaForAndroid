@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FEATURE-HOME-REDESIGN-3.0: residential chip background (rev6).
+     Amber. All live nodes are datacenter today, so this is drawn only
+     when exitIpType says residential; the style is kept ready. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/color_bash_chip_residential_bg" />
+    <corners android:radius="@dimen/home_chip_radius" />
+</shape>

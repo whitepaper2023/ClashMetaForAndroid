@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FEATURE-HOME-REDESIGN-3.0: blocked-apps switch button (on = green track + white check + white knob, off = grey track + white knob). Visual only; checked state is driven by the existing `selected` binding in adapter_app.xml. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:drawable="@drawable/blocked_switch_on"
+        android:state_checked="true" />
+    <item android:drawable="@drawable/blocked_switch_off" />
+</selector>

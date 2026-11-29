@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FEATURE-HOME-REDESIGN-3.0: "系统应用" tag background (demo inner-blocked-apps.html). Solid is #1A1E7A4C = Bash green #1e7a4c at 10% alpha; text colour is @color/color_bash_green_dark_text on the tag itself. -->
+<shape
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="4dp" />
+    <solid android:color="#1A1E7A4C" />
+</shape>

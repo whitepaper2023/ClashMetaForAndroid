@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FEATURE-HOME-REDESIGN-3.0: switch ON state, 52x32dp (demo inner-blocked-apps.html). Track green uses ?attr/colorPrimary; white check at left, white 24dp knob at right. Intrinsic size comes from the track shape. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <size
+                android:width="52dp"
+                android:height="32dp" />
+            <corners android:radius="16dp" />
+            <solid android:color="?attr/colorPrimary" />
+        </shape>
+    </item>
+    <item
+        android:bottom="9dp"
+        android:drawable="@drawable/blocked_switch_check"
+        android:left="9dp"
+        android:right="29dp"
+        android:top="9dp" />
+    <item
+        android:bottom="4dp"
+        android:left="24dp"
+        android:right="4dp"
+        android:top="4dp">
+        <shape android:shape="oval">
+            <solid android:color="#FFFFFFFF" />
+        </shape>
+    </item>
+</layer-list>

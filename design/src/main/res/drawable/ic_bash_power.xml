@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FEATURE-HOME-REDESIGN-3.0: power icon for the Bash 3.0 home round
+     switch button (rev6). Stroke-style line icon, same paths as the
+     demo SVG: M12 3v8 + M6.34 6.34a8 8 0 1 0 11.32 0. The stroke color
+     is white here and is re-tinted at the use site (white when on,
+     @color/color_bash_power_off_icon when off). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M12,3v8"
+        android:strokeColor="@android:color/white"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M6.34,6.34a8,8 0 1,0 11.32,0"
+        android:strokeColor="@android:color/white"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round" />
+</vector>

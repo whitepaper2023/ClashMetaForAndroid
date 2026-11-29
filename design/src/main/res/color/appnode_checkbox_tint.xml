@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FEATURE-HOME-REDESIGN-3.0: checkbox tint for the per-app node rows
+     (demo inner-app-node.html). Checked is Bash green
+     @color/color_bash_green, unchecked is muted grey. An explicit
+     @color is used instead of ?attr/colorPrimary so the box stays green
+     in both themes regardless of when the theme change lands (light
+     colorPrimary is #1e7a4c, dark is #238655 since 3.0). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:color="@color/color_bash_green"
+        android:state_checked="true" />
+    <item android:color="@color/color_bash_muted" />
+</selector>

@@ -4,10 +4,19 @@
     <string name="about">关于</string>
     <string name="access_control_mode">访问控制模式</string>
     <string name="access_control_packages">访问控制应用包列表</string>
+    <!-- FEATURE-HOME-REDESIGN-3.0: (b) page titles unified with the home
+         grid words (home_blocked_apps / home_app_nodes). These two keys
+         had no values-zh override before, the Chinese text came from
+         the default values/strings.xml, so the overrides are added
+         here; English (values/) is untouched. The Network settings entry
+         (NetworkSettingsDesign) uses app_node_packages too, so its title
+         follows the same rename, which is consistent: it opens this page. -->
+    <string name="app_node_packages">分应用节点</string>
     <string name="append_system_dns">追加系统 DNS</string>
     <string name="application_broken">应用损坏</string>
     <string name="auto_update">自动更新</string>
     <string name="behavior">行为</string>
+    <string name="blocked_packages">应用拦截</string>
     <string name="bypass_private_network">绕过私有网络</string>
     <string name="bypass_private_network_summary">绕过私有网络地址</string>
     <string name="cancel">取消</string>
@@ -90,7 +99,9 @@
     <string name="ok">确认</string>
     <string name="profile">配置</string>
     <string name="profile_name">配置名称</string>
-    <string name="profiles">配置</string>
+    <string name="profiles">配置文件</string>
+    <!-- FEATURE-HOME-REDESIGN-3.0: (d) footer hint on the profiles page. -->
+    <string name="profiles_drag_hint">长按行可拖动排序</string>
     <string name="properties">参数</string>
     <string name="proxy">代理</string>
     <string name="recently">近期</string>
@@ -111,6 +122,10 @@
     <string name="vpn_service_options">VpnService 选项</string>
     <string name="options_unavailable">选项在 Bash 运行时不可用</string>
     <string name="search">查找</string>
+    <!-- FEATURE-HOME-REDESIGN-3.0: (c) hint for the blocklist search
+         dialog (set in code in AccessControlDesign.requestSearch(); the
+         shared dialog_search.xml keeps its "关键词" hint). -->
+    <string name="search_apps">搜索应用</string>
     <string name="age_secret_key">Age 私钥</string>
     <string name="age_secret_key_hint">AGE-SECRET-KEY-…（可选）</string>
     <string name="age_secret_key_error">无效格式。密钥应以 AGE-SECRET-KEY- 开头</string>
@@ -235,7 +250,7 @@
     <string name="key">键</string>
     <string name="more">更多</string>
     <string name="save">保存</string>
-    <string name="delay_test">延迟测试</string>
+    <string name="delay_test">测速</string>
     <string name="format_provider_type">%1$s(%2$s)</string>
     <string name="rule">规则</string>
     <string name="http">HTTP</string>
@@ -334,4 +349,22 @@
     <string name="paste_delete">删除</string>
     <string name="paste_deleted">已删除 %1$s</string>
     <string name="paste_added">已添加 %1$s</string>
+    <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN：Bash 3.0 主界面 + 代理页文案。 -->
+    <string name="home_mode_global">全局</string>
+    <string name="home_mode_direct">直连</string>
+    <string name="home_split_columns">分列</string>
+    <string name="home_speed_test">测速</string>
+    <string name="home_speed_testing">测速中…</string>
+    <string name="home_node_list_title">节点列表（%1$d）</string>
+    <string name="home_subtitle_active">已激活，%1$s</string>
+    <string name="home_subtitle_inactive">未激活，%1$s</string>
+    <string name="home_exit_line">出口：%1$s</string>
+    <string name="home_forwarded_line">流量：已转发 %1$s</string>
+    <string name="home_power_toggle">代理开关</string>
+    <string name="home_blocked_apps">应用拦截</string>
+    <string name="home_app_nodes">分应用节点</string>
+    <string name="home_profiles">配置文件</string>
+    <string name="proxy_node_list_count">节点列表（%1$d）</string>
+    <string name="profile_active_chip">当前使用</string>
+    <!-- FEATURE-HOME-REDESIGN-3.0 END -->
 </resources>

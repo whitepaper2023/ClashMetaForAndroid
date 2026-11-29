@@ -57,6 +57,8 @@
     <string name="name">Name</string>
     <string name="profile_name">Profile Name</string>
     <string name="profile_url">Profile URL</string>
+    <!-- FEATURE-HOME-REDESIGN-3.0: (d) footer hint on the profiles page. -->
+    <string name="profiles_drag_hint">Long-press a row to drag and reorder</string>
     <string name="auto_update">Auto Update</string>
     <string name="auto_update_minutes">Auto Update (Minutes)</string>
 
@@ -295,6 +297,9 @@
     <string name="install_time">Install Time</string>
     <string name="reverse">Reverse</string>
     <string name="search">Search</string>
+    <!-- FEATURE-HOME-REDESIGN-3.0: (c) hint for the blocklist search
+         dialog (see values-zh). -->
+    <string name="search_apps">Search apps</string>
     <string name="select_all">Select All</string>
     <string name="select_invert">Select Invert</string>
     <string name="select_none">Select None</string>
@@ -470,4 +475,22 @@
     <string name="paste_delete">Remove</string>
     <string name="paste_deleted">Removed %1$s</string>
     <string name="paste_added">Added %1$s</string>
+    <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: Bash 3.0 home + proxy page strings. -->
+    <string name="home_mode_global">Global</string>
+    <string name="home_mode_direct">Direct</string>
+    <string name="home_split_columns">Split</string>
+    <string name="home_speed_test">Test</string>
+    <string name="home_speed_testing">Testing…</string>
+    <string name="home_node_list_title">Nodes (%1$d)</string>
+    <string name="home_subtitle_active">Activated, %1$s</string>
+    <string name="home_subtitle_inactive">Not activated, %1$s</string>
+    <string name="home_exit_line">Exit: %1$s</string>
+    <string name="home_forwarded_line">Traffic: %1$s forwarded</string>
+    <string name="home_power_toggle">Toggle proxy</string>
+    <string name="home_blocked_apps">Blocked apps</string>
+    <string name="home_app_nodes">Per-app nodes</string>
+    <string name="home_profiles">Profiles</string>
+    <string name="proxy_node_list_count">Node List (%1$d)</string>
+    <string name="profile_active_chip">In use</string>
+    <!-- FEATURE-HOME-REDESIGN-3.0 END -->
 </resources>

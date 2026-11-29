@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: dark-theme variants of the
+         Bash 3.0 home colors. Dark background stays #FF121212 (the
+         light #e9ebee is never used here); the greens are brightened
+         so they stay readable on dark surfaces. Verified contrasts:
+         green-dark-text #7DD8A8 on #121212 = 10.94:1, on #202020 =
+         9.51:1; datacenter chip text on its blended bg = 7.23:1;
+         residential chip text on its blended bg = 7.06:1. The power
+         button keeps the same #1e7a4c fill in both themes so the white
+         icon stays 5.33:1. Power-off icon #8E8E93 on #3A3A3C is
+         3.48:1 — a 30dp icon, above the 3:1 non-text floor. -->
+    <!-- Same fill as light: white icon on #1e7a4c is 5.33:1. -->
+    <color name="color_bash_green">#1e7a4c</color>
+    <color name="color_bash_green_dark_text">#7DD8A8</color>
+    <!-- 20% #2E9E66 over the #202020 card surface. -->
+    <color name="color_bash_chip_datacenter_bg">#332E9E66</color>
+    <!-- 20% #FBBF24 over the #202020 card surface. -->
+    <color name="color_bash_chip_residential_bg">#33FBBF24</color>
+    <color name="color_bash_chip_residential_text">#FCD34D</color>
+    <color name="color_bash_ink">#F5F5F7</color>
+    <color name="color_bash_secondary">#D1D1D6</color>
+    <color name="color_bash_muted">#AEAEB2</color>
+    <color name="color_bash_power_off_bg">#3A3A3C</color>
+    <color name="color_bash_power_off_icon">#8E8E93</color>
+    <color name="color_bash_chip_inactive_bg">#1AFFFFFF</color>
+    <!-- FEATURE-HOME-REDESIGN-3.0 END -->
+</resources>
