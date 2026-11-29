@@ -1,15 +1,36 @@
+// FEATURE-HOME-REDESIGN-3.0: Bash 3.0 home (rev6). Full rewrite of the
+// old home (LargeActionCard running/proxy/profile cards +
+// LargeActionLabel entries are gone from the layout; the components
+// themselves stay, other pages still use them). This class owns the
+// view only: top bar (config name + mode tabs), hero card (round
+// power button, current node + chip + protocol, exit and traffic
+// lines), group chips, node list (HomeNodeAdapter) and the 2x3 bottom
+// grid. Data (groups, nodes, delays, mode) is pushed in from
+// MainActivity; node taps and group taps go back out through the
+// onHomeNodeClick / onHomeGroupClick callbacks, mode/columns/speed
+// test through Request (they carry no payload -- Request is an enum).
+// Everything here runs on the main thread: every setter switches to
+// Dispatchers.Main, matching the old setters.
 package com.github.kr328.clash.design
 
 import android.content.Context
+import android.graphics.drawable.GradientDrawable
 import android.view.View
-import androidx.appcompat.app.AlertDialog
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.GridLayoutManager
 import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.core.util.trafficTotal
-import com.github.kr328.clash.design.databinding.DesignAboutBinding
+import com.github.kr328.clash.design.adapter.HomeNodeAdapter
+import com.github.kr328.clash.design.adapter.HomeNodeItem
+import com.github.kr328.clash.design.adapter.HomeNodeItemDecoration
 import com.github.kr328.clash.design.databinding.DesignMainBinding
 import com.github.kr328.clash.design.util.layoutInflater
 import com.github.kr328.clash.design.util.resolveThemedColor
 import com.github.kr328.clash.design.util.root
+import com.google.android.material.card.MaterialCardView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -18,23 +39,27 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         ToggleStatus,
         OpenProxy,
         // FEATURE-2B BEGIN: homepage entry for per-app node picks.
-        // The page opens while stopped too (it only needs the stored
-        // picks then); picking a node still requires a
-        // running Clash, as before.
+        // (Kept: now reached from the bottom grid instead of a label.)
         OpenAppNodes,
-        // FEATURE-1C: homepage entry for the app blocklist. The page
-        // opens while stopped too (picks are stored and applied at the
-        // next load); while running they apply on leaving the page.
-        OpenBlockedApps,
-        // FEATURE-DOMAINNODE: homepage entry for domain/keyword nodes.
-        // The page opens while stopped too (rules are stored and applied
-        // at the next load); picking a node needs a running Clash, as
-        // with per-app nodes.
-        OpenDomainNodes,
         // FEATURE-2B END
+        // FEATURE-1C BEGIN: homepage entry for the app blocklist.
+        OpenBlockedApps,
+        // FEATURE-DOMAINNODE BEGIN: homepage entry for domain/keyword
+        // designated nodes.
+        OpenDomainNodes,
+        // FEATURE-DOMAINNODE END
+        // FEATURE-1C END
         OpenProfiles,
-        OpenProviders,
         OpenSettings,
+        // FEATURE-HOME-REDESIGN-3.0: mode tabs (no payload -- Request
+        // is an enum, so one entry per mode) and the two payload-free
+        // home actions. Node taps and group taps carry a name and go
+        // through onHomeNodeClick / onHomeGroupClick instead.
+        SetModeRule,
+        SetModeGlobal,
+        SetModeDirect,
+        ToggleHomeColumns,
+        TestHomeGroup,
     }
 
     private val binding = DesignMainBinding
@@ -43,76 +68,349 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
     override val root: View
         get() = binding.root
 
+    // FEATURE-HOME-REDESIGN-3.0: payload callbacks. Set by MainActivity
+    // after construction; invoked on the main thread from click
+    // listeners, so the activity launches its own coroutine for the
+    // blocking core calls.
+    var onHomeNodeClick: ((String) -> Unit)? = null
+    var onHomeGroupClick: ((String) -> Unit)? = null
+
+    private val green = ContextCompat.getColor(context, R.color.color_bash_green)
+    private val greenDarkText =
+        ContextCompat.getColor(context, R.color.color_bash_green_dark_text)
+    private val secondary =
+        ContextCompat.getColor(context, R.color.color_bash_secondary)
+    private val powerOffBg =
+        ContextCompat.getColor(context, R.color.color_bash_power_off_bg)
+    private val powerOffIcon =
+        ContextCompat.getColor(context, R.color.color_bash_power_off_icon)
+    private val chipInactiveBg =
+        ContextCompat.getColor(context, R.color.color_bash_chip_inactive_bg)
+    private val surface =
+        context.resolveThemedColor(com.google.android.material.R.attr.colorSurface)
+    private val white = ContextCompat.getColor(context, android.R.color.white)
+
+    private val dotDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+    }
+
+    private val nodeAdapter = HomeNodeAdapter(context) { name ->
+        onHomeNodeClick?.invoke(name)
+    }
+
+    private var running: Boolean = false
+    private var mode: TunnelState.Mode = TunnelState.Mode.Rule
+    private var modeName: String = context.getString(R.string.rule_mode)
+    private var currentNode: String? = null
+    private var currentNodeType: String? = null
+    private var exitIpType: String = ""
+    private var exitIpAddr: String = ""
+    private var speedTesting: Boolean = false
+
     suspend fun setProfileName(name: String?) {
         withContext(Dispatchers.Main) {
-            binding.profileName = name
+            binding.profileNameView.text = name ?: context.getString(R.string.not_selected)
         }
     }
 
     suspend fun setClashRunning(running: Boolean) {
         withContext(Dispatchers.Main) {
-            binding.clashRunning = running
+            this.running = running
+            applyRunningState()
         }
     }
 
     suspend fun setForwarded(value: Long) {
         withContext(Dispatchers.Main) {
-            binding.forwarded = value.trafficTotal()
+            binding.heroTrafficLine.visibility = View.VISIBLE
+            binding.heroTrafficLine.text =
+                context.getString(R.string.home_forwarded_line, value.trafficTotal())
         }
     }
 
-    // FEATURE-CURNODE: current node shown on the running card; null means
-    // no node to show (stopped, direct mode, or no selector group) and the
-    // card falls back to the traffic-only subtext.
+    // FEATURE-CURNODE: current node shown on the hero card. Unlike the
+    // old card, the value is NOT cleared when stopped: the demo keeps
+    // showing the last node greyed out, and the 1-second ticker only
+    // refreshes it while running.
     suspend fun setCurrentNode(node: String?) {
         withContext(Dispatchers.Main) {
-            binding.currentNode = node
+            currentNode = node
+            updateHeroNodeRow()
         }
     }
 
-    // FEATURE-RUNCARD-V2: the two egress-IP pieces of the running
-    // card. exitIpType is the datacenter/residential word shown after
-    // the node name; exitIpAddr is "IP Country/City" on its own line.
-    // Null is normalized to "" here and in init: a null binding
-    // variable would render as the literal text "null" in the subtext.
+    // FEATURE-HOME-REDESIGN-3.0: protocol of the current node
+    // (Proxy.type, e.g. VLESS). Null/blank hides the protocol view;
+    // a group `now` (isGroup) also yields null -- "Selector" is not a
+    // protocol.
+    suspend fun setCurrentNodeType(type: String?) {
+        withContext(Dispatchers.Main) {
+            currentNodeType = type
+            updateHeroNodeRow()
+        }
+    }
+
+    // FEATURE-RUNCARD-V2: the two egress-IP pieces. exitIpType is the
+    // datacenter/residential word ("" when unknown -- the hero chip
+    // then defaults to datacenter, see updateHeroChip); exitIpAddr is
+    // "Country[/City] IP" ("" hides the exit line).
     suspend fun setExitIpType(type: String?) {
         withContext(Dispatchers.Main) {
-            binding.exitIpType = type ?: ""
+            exitIpType = type ?: ""
+            updateHeroChip()
         }
     }
 
     suspend fun setExitIpAddr(addr: String?) {
         withContext(Dispatchers.Main) {
-            binding.exitIpAddr = addr ?: ""
+            exitIpAddr = addr ?: ""
+            if (exitIpAddr.isEmpty()) {
+                binding.heroExitLine.visibility = View.GONE
+            } else {
+                binding.heroExitLine.visibility = View.VISIBLE
+                binding.heroExitLine.text =
+                    context.getString(R.string.home_exit_line, exitIpAddr)
+            }
         }
     }
 
     suspend fun setMode(mode: TunnelState.Mode) {
         withContext(Dispatchers.Main) {
-            binding.mode = when (mode) {
+            this.mode = mode
+            modeName = when (mode) {
                 TunnelState.Mode.Direct -> context.getString(R.string.direct_mode)
                 TunnelState.Mode.Global -> context.getString(R.string.global_mode)
                 TunnelState.Mode.Rule -> context.getString(R.string.rule_mode)
                 else -> context.getString(R.string.rule_mode)
             }
+            updateSubtitle()
+            updateModeTabs()
         }
     }
 
-    suspend fun setHasProviders(has: Boolean) {
+    // FEATURE-HOME-REDESIGN-3.0: group chips. Only the groups
+    // MainActivity passes in are drawn -- the live Oracle /
+    // 自动选择 / 故障转移 groups that really exist in the config.
+    // An empty list hides the chip row (never crashes). The selected
+    // chip is raised with green text; taps go out through
+    // onHomeGroupClick.
+    suspend fun setHomeGroups(groups: List<String>, selected: String?) {
         withContext(Dispatchers.Main) {
-            binding.hasProviders = has
-        }
-    }
-
-    suspend fun showAbout(versionName: String) {
-        withContext(Dispatchers.Main) {
-            val binding = DesignAboutBinding.inflate(context.layoutInflater).apply {
-                this.versionName = versionName
+            val row = binding.groupChipRow
+            row.removeAllViews()
+            if (groups.isEmpty()) {
+                row.visibility = View.GONE
+                return@withContext
             }
+            row.visibility = View.VISIBLE
+            val touchHeight = context.resources
+                .getDimensionPixelSize(R.dimen.home_control_touch_height)
+            val visualHeight = context.resources
+                .getDimensionPixelSize(R.dimen.home_control_visual_height)
+            val chipGap = context.resources.getDimensionPixelSize(R.dimen.home_node_gap)
+            val radius = context.resources
+                .getDimensionPixelSize(R.dimen.home_control_radius).toFloat()
+            for (name in groups) {
+                val isSelected = name == selected
+                val card = MaterialCardView(context).apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, visualHeight
+                    )
+                    cardCornerRadius = radius
+                    cardElevation = if (isSelected) 2f else 0f
+                    setCardBackgroundColor(
+                        if (isSelected) surface else chipInactiveBg
+                    )
+                }
+                val label = TextView(context).apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    text = name
+                    textSize = 16f
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(
+                        context.resources.getDimensionPixelSize(R.dimen.home_node_gap) * 2,
+                        0,
+                        context.resources.getDimensionPixelSize(R.dimen.home_node_gap) * 2,
+                        0
+                    )
+                    setTextColor(if (isSelected) greenDarkText else secondary)
+                    setTypeface(typeface, if (isSelected) android.graphics.Typeface.BOLD
+                    else android.graphics.Typeface.NORMAL)
+                }
+                card.addView(label)
+                val touch = FrameLayout(context).apply {
+                    layoutParams = android.widget.LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, touchHeight
+                    ).apply { marginEnd = chipGap }
+                    setPadding(0, (touchHeight - visualHeight) / 2, 0,
+                        (touchHeight - visualHeight) / 2)
+                    isEnabled = running
+                    setOnClickListener { onHomeGroupClick?.invoke(name) }
+                }
+                touch.addView(card)
+                row.addView(touch)
+            }
+        }
+    }
 
-            AlertDialog.Builder(context)
-                .setView(binding.root)
-                .show()
+    // FEATURE-HOME-REDESIGN-3.0: node list. The count in the section
+    // title is the live list size -- never a hardcoded number. An
+    // empty list shows the proxy page's "no groups" empty text.
+    suspend fun setHomeNodes(items: List<HomeNodeItem>) {
+        withContext(Dispatchers.Main) {
+            nodeAdapter.items = items
+            binding.nodeListTitle.text =
+                context.getString(R.string.home_node_list_title, items.size)
+            binding.nodeListEmpty.visibility =
+                if (items.isEmpty()) View.VISIBLE else View.GONE
+        }
+    }
+
+    // FEATURE-HOME-REDESIGN-3.0: 1/2 column preference. The button
+    // always shows the TARGET state: "分列" while single-column,
+    // "单列" while two-column.
+    suspend fun setHomeColumns(columns: Int) {
+        withContext(Dispatchers.Main) {
+            (binding.nodeListView.layoutManager as? GridLayoutManager)
+                ?.spanCount = columns
+            nodeAdapter.columns = columns
+            binding.viewModeButton.text = if (columns == 1)
+                context.getString(R.string.home_split_columns)
+            else
+                context.getString(R.string.single)
+        }
+    }
+
+    suspend fun setHomeSpeedTesting(testing: Boolean) {
+        withContext(Dispatchers.Main) {
+            speedTesting = testing
+            binding.speedTestButton.text = if (testing)
+                context.getString(R.string.home_speed_testing)
+            else
+                context.getString(R.string.home_speed_test)
+            updateSpeedTestEnabled()
+        }
+    }
+
+    private fun updateSubtitle() {
+        binding.subtitleView.text = if (running)
+            context.getString(R.string.home_subtitle_active, modeName)
+        else
+            context.getString(R.string.home_subtitle_inactive, modeName)
+    }
+
+    private fun updateModeTabs() {
+        val tabs = listOf(
+            Triple(binding.modeTabRuleCard, binding.modeTabRule, TunnelState.Mode.Rule),
+            Triple(binding.modeTabGlobalCard, binding.modeTabGlobal, TunnelState.Mode.Global),
+            Triple(binding.modeTabDirectCard, binding.modeTabDirect, TunnelState.Mode.Direct),
+        )
+        for ((card, label, tabMode) in tabs) {
+            val active = tabMode == mode
+            card.cardElevation = if (active) 2f else 0f
+            card.setCardBackgroundColor(if (active) surface else chipInactiveBg)
+            label.setTextColor(if (active) greenDarkText else secondary)
+            label.setTypeface(label.typeface,
+                if (active) android.graphics.Typeface.BOLD
+                else android.graphics.Typeface.NORMAL)
+        }
+    }
+
+    private fun updateHeroNodeRow() {
+        if (currentNode.isNullOrBlank()) {
+            binding.heroNodeRow.visibility = View.GONE
+            return
+        }
+        binding.heroNodeRow.visibility = View.VISIBLE
+        binding.heroNodeName.text = currentNode
+        if (currentNodeType.isNullOrBlank()) {
+            binding.heroNodeType.visibility = View.GONE
+        } else {
+            binding.heroNodeType.visibility = View.VISIBLE
+            binding.heroNodeType.text = currentNodeType
+        }
+        updateHeroChip()
+    }
+
+    // FEATURE-HOME-REDESIGN-3.0: hero chip. exitIpType comes from the
+    // ip-api hosting flag for the CURRENT node only; an empty value
+    // defaults to datacenter (every live node is a datacenter node).
+    // List rows always draw datacenter -- see HomeNodeAdapter.
+    private fun updateHeroChip() {
+        val residential = exitIpType.isNotEmpty() &&
+            exitIpType == context.getString(R.string.exit_ip_residential)
+        binding.heroChip.text = if (exitIpType.isEmpty())
+            context.getString(R.string.exit_ip_datacenter) else exitIpType
+        binding.heroChip.setBackgroundResource(
+            if (residential) R.drawable.bg_chip_residential
+            else R.drawable.bg_chip_datacenter
+        )
+        binding.heroChip.setTextColor(
+            if (residential)
+                ContextCompat.getColor(context, R.color.color_bash_chip_residential_text)
+            else greenDarkText
+        )
+    }
+
+    private fun updateSpeedTestEnabled() {
+        binding.speedTestTouch.isEnabled = running && !speedTesting
+    }
+
+    // FEATURE-HOME-REDESIGN-3.0: off state (demo .off). The power
+    // button stays fully live; everything else greys (alpha 0.45).
+    // (g) The bottom 6 entries are the exception to the old rev6 rule
+    // of "grey the whole screen": they stay clickable while stopped
+    // (the old labels opened their pages while stopped, so rules can
+    // be filled in before starting -- FEATURE-1C/2B/DOMAINNODE), only
+    // their look is dimmed via bottomGrid.alpha below. The walk in
+    // setInteractiveEnabled skips the bottomGrid subtree. Mode tabs,
+    // group chips and the speed test stay disabled while stopped, and
+    // the node rows stay under the adapter's own stopped logic
+    // (item.clickable).
+    private fun applyRunningState() {
+        binding.powerButtonCard.setCardBackgroundColor(
+            if (running) green else powerOffBg
+        )
+        binding.powerButtonIcon.setColorFilter(
+            if (running) white else powerOffIcon
+        )
+        dotDrawable.setColor(if (running) green else powerOffIcon)
+        updateSubtitle()
+        updateSpeedTestEnabled()
+
+        val dimmed = if (running) 1f else 0.45f
+        binding.homeTopBar.alpha = dimmed
+        binding.heroNodeRow.alpha = dimmed
+        binding.heroExitLine.alpha = dimmed
+        binding.heroTrafficLine.alpha = dimmed
+        binding.controlRow.alpha = dimmed
+        binding.sectionHeader.alpha = dimmed
+        binding.nodeListFrame.alpha = dimmed
+        binding.bottomGrid.alpha = dimmed
+
+        setInteractiveEnabled(binding.homeContent, running)
+    }
+
+    private fun setInteractiveEnabled(view: View, enabled: Boolean) {
+        if (view === binding.powerButtonCard) return
+        if (view === binding.nodeListView) return
+        // FEATURE-HOME-REDESIGN-3.0: (g) the bottom 6 entries stay
+        // usable while stopped -- skip this whole subtree so the walk
+        // never disables them. Their dimmed look still comes from
+        // bottomGrid.alpha in applyRunningState.
+        if (view === binding.bottomGrid) return
+        // The speed test touch frame is owned by
+        // updateSpeedTestEnabled (running && !testing); the walk must
+        // not re-enable it mid-test.
+        if (view === binding.speedTestTouch) return
+        if (view.isClickable) view.isEnabled = enabled
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                setInteractiveEnabled(view.getChildAt(i), enabled)
+            }
         }
     }
 
@@ -120,12 +418,23 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         binding.self = this
 
         // FEATURE-RUNCARD-V2: never leave the exit-IP pieces null (see
-        // the variable comment in design_main.xml).
-        binding.exitIpType = ""
-        binding.exitIpAddr = ""
+        // the variable comment in the old design_main.xml).
+        binding.activeDotView.background = dotDrawable
+        binding.heroExitLine.visibility = View.GONE
+        // Traffic line stays hidden until the first setForwarded: the
+        // 1-second ticker only runs while started, and an empty
+        // "已转发 " would render with a dangling value.
+        binding.heroTrafficLine.visibility = View.GONE
 
-        binding.colorClashStarted = context.resolveThemedColor(com.google.android.material.R.attr.colorPrimary)
-        binding.colorClashStopped = context.resolveThemedColor(R.attr.colorClashStopped)
+        binding.nodeListView.apply {
+            layoutManager = GridLayoutManager(context, 1)
+            adapter = nodeAdapter
+            addItemDecoration(HomeNodeItemDecoration(context))
+        }
+
+        updateSubtitle()
+        updateModeTabs()
+        applyRunningState()
     }
 
     fun request(request: Request) {

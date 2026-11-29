@@ -77,6 +77,14 @@ class ProxyMenu(
             R.id.paste_proxy -> {
                 requests.trySend(ProxyDesign.Request.PasteProxy)
             }
+            // FEATURE-HOME-REDESIGN-3.0 BEGIN: open the Providers page.
+            // Plain action item (not checkable): the unconditional
+            // isChecked toggle at the top of this function has no visual
+            // effect on it, same as paste_proxy above.
+            R.id.providers -> {
+                requests.trySend(ProxyDesign.Request.OpenProviders)
+            }
+            // FEATURE-HOME-REDESIGN-3.0 END
             R.id.direct_mode -> {
                 requests.trySend(ProxyDesign.Request.PatchMode(TunnelState.Mode.Direct))
             }

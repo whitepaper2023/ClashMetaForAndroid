@@ -234,6 +234,13 @@ class ProxyActivity : BaseActivity<ProxyDesign>() {
                         is ProxyDesign.Request.PasteProxy -> {
                             showPasteDialog()
                         }
+                        // FEATURE-HOME-REDESIGN-3.0 BEGIN: Providers entry
+                        // from this page's overflow menu (same launch as
+                        // the old home entry in MainActivity).
+                        ProxyDesign.Request.OpenProviders -> {
+                            startActivity(ProvidersActivity::class.intent)
+                        }
+                        // FEATURE-HOME-REDESIGN-3.0 END
                     }
                 }
             }

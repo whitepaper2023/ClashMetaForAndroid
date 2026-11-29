@@ -7,9 +7,11 @@
 package com.github.kr328.clash.design
 
 import android.content.Context
+import android.graphics.Typeface
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.widget.TextView
 import com.github.kr328.clash.design.adapter.AppNodeAdapter
 import com.github.kr328.clash.design.component.AppNodeMenu
 import com.github.kr328.clash.design.databinding.DesignAppNodeBinding
@@ -19,6 +21,7 @@ import com.github.kr328.clash.design.util.applyFrom
 import com.github.kr328.clash.design.util.applyLinearAdapter
 import com.github.kr328.clash.design.util.bindAppBarElevation
 import com.github.kr328.clash.design.util.layoutInflater
+import com.github.kr328.clash.design.util.resolveThemedColor
 import com.github.kr328.clash.design.util.root
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -59,6 +62,28 @@ class AppNodeDesign(
         binding.self = this
 
         binding.activityBarLayout.applyFrom(context)
+
+        // FEATURE-HOME-REDESIGN-3.0 BEGIN: demo title is 17sp bold; the
+        // shared bar's Headline6 is 20sp. Styled here (this page only),
+        // common_activity_bar.xml untouched. Runs on Main (init is called
+        // from the activity's main coroutine, same as before).
+        binding.activityBarLayout.findViewById<TextView>(
+            R.id.activity_bar_title_view
+        )?.apply {
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        // Bar background is theme surface, not windowBackground: the
+        // ActivityBarLayout init sets windowBackground in code, which
+        // overwrites any android:background in XML, so it must be set
+        // here, after inflation. (Light: Material default surface white;
+        // dark: ?attr/colorSurface = color_dark_surface.)
+        binding.activityBarLayout.setBackgroundColor(
+            context.resolveThemedColor(
+                com.google.android.material.R.attr.colorSurface
+            )
+        )
+        // FEATURE-HOME-REDESIGN-3.0 END
 
         binding.mainList.recyclerList.also {
             it.bindAppBarElevation(binding.activityBarLayout)

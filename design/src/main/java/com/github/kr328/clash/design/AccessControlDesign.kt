@@ -88,6 +88,11 @@ class AccessControlDesign(
         coroutineScope {
             val binding = DialogSearchBinding
                 .inflate(context.layoutInflater, context.root, false)
+            // FEATURE-HOME-REDESIGN-3.0: (c) this search is for apps, so
+            // the hint reads "搜索应用" here. Set in code, not in the
+            // shared dialog_search.xml, whose "关键词" hint stays as-is
+            // for every other user of that dialog.
+            binding.keywordView.hint = context.getString(R.string.search_apps)
             val adapter = AppAdapter(context, selected)
             val dialog = FullScreenDialog(context)
             val filter = Channel<Unit>(Channel.CONFLATED)

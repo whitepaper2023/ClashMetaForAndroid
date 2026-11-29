@@ -6,8 +6,15 @@
 package com.github.kr328.clash.design.adapter
 
 import android.content.Context
+import android.graphics.Typeface
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.view.ViewGroup
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
+import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.databinding.AdapterDomainNodeBinding
 import com.github.kr328.clash.design.util.layoutInflater
 import com.github.kr328.clash.design.util.root
@@ -45,7 +52,29 @@ class DomainNodeAdapter(
         val index = visible[position]
         val row = rows[index]
         holder.binding.pattern = row.pattern
-        holder.binding.detail = "${typeLabels[row.type] ?: row.type} → ${row.target}"
+        // FEATURE-HOME-REDESIGN-3.0 BEGIN: demo colours the target name
+        // dark green + semibold, the type label stays secondary grey.
+        // Display-only: same text, same order, no filtering/reorder
+        // change; `detail` is now CharSequence in the layout.
+        val label = typeLabels[row.type] ?: row.type
+        val prefix = "$label → "
+        holder.binding.detail = SpannableString(prefix + row.target).apply {
+            setSpan(
+                ForegroundColorSpan(
+                    ContextCompat.getColor(context, R.color.color_bash_green_dark_text)
+                ),
+                prefix.length,
+                length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            setSpan(
+                StyleSpan(Typeface.BOLD),
+                prefix.length,
+                length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+        // FEATURE-HOME-REDESIGN-3.0 END
         holder.binding.stale = row.stale
         holder.binding.root.setOnClickListener {
             onPick(index)

@@ -60,8 +60,14 @@ class ProxyPageAdapter(
 
         val toolbarHeight = config.context.getPixels(R.dimen.toolbar_height)
         val tabHeight = config.context.getPixels(R.dimen.tab_layout_height)
+        // FEATURE-HOME-REDESIGN-3.0 BEGIN: the "节点列表（N）" header row in
+        // design_proxy.xml is a fixed 56dp tall; the page list is padded
+        // below toolbar + tabs + header so the first row is never covered.
+        val headerHeight =
+            (56f * config.context.resources.displayMetrics.density).toInt()
 
-        holder.recyclerView.bindInsets(surface, toolbarHeight + tabHeight)
+        holder.recyclerView.bindInsets(surface, toolbarHeight + tabHeight + headerHeight)
+        // FEATURE-HOME-REDESIGN-3.0 END
         holder.recyclerView.addScrolledToBottomObserver { view, bottom ->
             val position = view.position
             val state = states[position]

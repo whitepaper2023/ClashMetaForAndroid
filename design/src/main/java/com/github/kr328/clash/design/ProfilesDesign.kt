@@ -82,6 +82,11 @@ class ProfilesDesign(context: Context) : Design<ProfilesDesign.Request>(context)
         }
     }
 
+    // FEATURE-HOME-REDESIGN-3.0: (a) updateElapsed() restored, per the
+    // original logic (HEAD): the 1-minute ticker in ProfilesActivity
+    // calls it, it refreshes the adapter's ObservableCurrentTime, and
+    // the row's second line re-reads "订阅 · x 分钟前". Plain fun, not
+    // suspend, exactly as before.
     fun updateElapsed() {
         adapter.updateElapsed()
     }
@@ -95,6 +100,26 @@ class ProfilesDesign(context: Context) : Design<ProfilesDesign.Request>(context)
             it.bindAppBarElevation(binding.activityBarLayout)
             it.applyLinearAdapter(context, adapter)
         }
+
+        // FEATURE-HOME-REDESIGN-3.0 BEGIN: (d) the drag-hint footer
+        // overlays the list bottom, so lift the list's bottom padding
+        // by exactly the footer height and the last row stays fully
+        // visible. Same trick as DomainNodeDesign's footnote
+        // compensation. Runs once, in post{} after layout, on the main
+        // thread; no background thread touches any View.
+        binding.profilesDragHintView.post {
+            val list = binding.mainList.recyclerList
+            val hintHeight = binding.profilesDragHintView.height
+            if (hintHeight > 0) {
+                list.setPadding(
+                    list.paddingLeft,
+                    list.paddingTop,
+                    list.paddingRight,
+                    list.paddingBottom + hintHeight
+                )
+            }
+        }
+        // FEATURE-HOME-REDESIGN-3.0 END
 
         // FEATURE-PROFORDER: long-press a card to drag it up or down.
         // The adapter list is moved directly (notifyItemMoved) so the drag

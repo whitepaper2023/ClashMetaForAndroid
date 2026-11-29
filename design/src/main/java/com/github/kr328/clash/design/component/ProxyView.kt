@@ -34,16 +34,27 @@ class ProxyView(
         state.paint.apply {
             reset()
 
-            textSize = state.config.textSize
+            // FEATURE-HOME-REDESIGN-3.0 BEGIN: measure with the largest
+            // row size (title 17sp); the old single proxy_text_size is
+            // no longer used for row height.
+            textSize = state.config.titleTextSize
+            // FEATURE-HOME-REDESIGN-3.0 END
 
             getTextBounds("Stub!", 0, 1, state.rect)
         }
 
         val textHeight = state.rect.height()
-        val exceptHeight = (state.config.layoutPadding * 2 +
-                state.config.contentPadding * 2 +
-                textHeight * 2 +
-                state.config.textMargin).toInt()
+        // FEATURE-HOME-REDESIGN-3.0 BEGIN: single-line rows are a fixed
+        // 64dp tall; two-line cards keep the derived height.
+        val exceptHeight = if (state.config.proxyLine == 1) {
+            state.config.singleLineHeight.toInt()
+        } else {
+            (state.config.layoutPadding * 2 +
+                    state.config.contentPadding * 2 +
+                    textHeight * 2 +
+                    state.config.textMargin).toInt()
+        }
+        // FEATURE-HOME-REDESIGN-3.0 END
 
         val height = when (MeasureSpec.getMode(heightMeasureSpec)) {
             MeasureSpec.UNSPECIFIED ->
@@ -77,6 +88,22 @@ class ProxyView(
         canvas.apply {
             if (state.config.proxyLine==1) {
                 drawRect(0f, 0f, width, height, paint)
+
+                // FEATURE-HOME-REDESIGN-3.0 BEGIN: selected single-line
+                // row: 1.5dp green stroke rect, drawn after the fill and
+                // inset by half the stroke width so the stroke stays
+                // inside the row bounds.
+                if (state.isSelected) {
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = state.config.selectedBorderWidth
+                    paint.color = state.config.borderColor
+                    paint.isAntiAlias = true
+
+                    val half = state.config.selectedBorderWidth / 2f
+
+                    drawRect(half, half, width - half, height - half, paint)
+                }
+                // FEATURE-HOME-REDESIGN-3.0 END
             } else {
                 val path = state.path
 
@@ -101,6 +128,22 @@ class ProxyView(
 
                 drawPath(path, paint)
 
+                // FEATURE-HOME-REDESIGN-3.0 BEGIN: selected two-line card:
+                // stroke the same rounded path with 1.5dp green. Drawn
+                // before clipPath (the clip would cut the outer half of
+                // the stroke) and with the shadow cleared, so the border
+                // itself gets no shadow blur.
+                if (state.isSelected) {
+                    paint.clearShadowLayer()
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = state.config.selectedBorderWidth
+                    paint.color = state.config.borderColor
+                    paint.isAntiAlias = true
+
+                    drawPath(path, paint)
+                }
+                // FEATURE-HOME-REDESIGN-3.0 END
+
                 clipPath(path)
             }
         }
@@ -118,30 +161,68 @@ class ProxyView(
         val width = width.toFloat()
         val height = height.toFloat()
 
-        paint.textSize = state.config.textSize
+        val leftX = state.config.layoutPadding + state.config.contentPadding
+        val rightLimit = width - state.config.layoutPadding - state.config.contentPadding
 
-        // measure delay text bounds
+        paint.reset()
+        paint.isAntiAlias = true
+
+        // FEATURE-HOME-REDESIGN-3.0 BEGIN: each text segment is measured
+        // and drawn at its own size and color (title 17sp, subtitle 14sp,
+        // delay 15sp, chip 12sp). The datacenter chip is only drawn on
+        // non-group proxy rows, right after the subtitle, and its width
+        // is reserved in mainTextWidth so it never eats the delay column.
+        // measure delay text bounds (15sp, delayColor from state)
+        paint.textSize = state.config.delayTextSize
+        paint.color = state.delayColor
+
         val delayCount = paint.breakText(
             state.delayText,
             false,
-            (width - state.config.layoutPadding * 2 - state.config.contentPadding * 2)
-                .coerceAtLeast(0f),
+            (rightLimit - leftX).coerceAtLeast(0f),
             null
         )
 
         state.paint.getTextBounds(state.delayText, 0, delayCount, state.rect)
 
-        val delayWidth = state.rect.width()
+        val delayWidth = state.rect.width().toFloat()
+        val delayOffset = (paint.descent() + paint.ascent()) / 2
 
-        val mainTextWidth = (width -
-                state.config.layoutPadding * 2 -
-                state.config.contentPadding * 2 -
+        // measure the datacenter chip ("机房", fixed text: every live
+        // node is a datacenter node; Proxy carries no host to classify
+        // per node, so the residential style is kept for later use)
+        val showChip = !state.proxy.isGroup
+
+        var chipWidth = 0f
+        var chipHeight = 0f
+        var chipOffset = 0f
+
+        if (showChip) {
+            paint.textSize = state.config.chipTextSize
+
+            paint.getTextBounds("机房", 0, 2, state.rect)
+
+            chipWidth = state.rect.width().toFloat() +
+                    state.config.chipHorizontalPadding * 2
+            chipHeight = state.rect.height().toFloat() +
+                    state.config.chipVerticalPadding * 2
+            chipOffset = (paint.descent() + paint.ascent()) / 2
+        }
+
+        val chipReserve = if (showChip) chipWidth + state.config.chipGap else 0f
+
+        val mainTextWidth = (rightLimit -
+                leftX -
                 delayWidth -
-                state.config.textMargin * 2
+                state.config.textMargin * 2 -
+                chipReserve
                 )
             .coerceAtLeast(0f)
 
-        // measure title text bounds
+        // measure title text bounds (17sp)
+        paint.textSize = state.config.titleTextSize
+        paint.color = state.controls
+
         val titleCount = paint.breakText(
             state.title,
             false,
@@ -149,7 +230,12 @@ class ProxyView(
             null,
         )
 
-        // measure subtitle text bounds
+        val titleOffset = (paint.descent() + paint.ascent()) / 2
+
+        // measure subtitle text bounds (14sp); its drawn width decides
+        // where the chip starts
+        paint.textSize = state.config.subtitleTextSize
+
         val subtitleCount = paint.breakText(
             state.subtitle,
             false,
@@ -157,39 +243,78 @@ class ProxyView(
             null,
         )
 
-        // text draw measure
-        val textOffset = (paint.descent() + paint.ascent()) / 2
+        paint.getTextBounds(state.subtitle, 0, subtitleCount, state.rect)
 
-        paint.reset()
-
-        paint.textSize = state.config.textSize
-        paint.isAntiAlias = true
-        paint.color = state.controls
+        val subtitleWidth = state.rect.width().toFloat()
+        val subtitleOffset = (paint.descent() + paint.ascent()) / 2
 
         // draw delay
         canvas.apply {
-            val x = width - state.config.layoutPadding - state.config.contentPadding - delayWidth
-            val y = height / 2f - textOffset
+            paint.textSize = state.config.delayTextSize
+            paint.color = state.delayColor
+
+            val x = rightLimit - delayWidth
+            val y = height / 2f - delayOffset
 
             drawText(state.delayText, 0, delayCount, x, y, paint)
         }
 
         // draw title
         canvas.apply {
-            val x = state.config.layoutPadding + state.config.contentPadding
+            paint.textSize = state.config.titleTextSize
+            paint.color = state.controls
+
+            val x = leftX
             val y = state.config.layoutPadding +
-                    (height - state.config.layoutPadding * 2) / 3f - textOffset
+                    (height - state.config.layoutPadding * 2) / 3f - titleOffset
 
             drawText(state.title, 0, titleCount, x, y, paint)
         }
 
         // draw subtitle
-        canvas.apply {
-            val x = state.config.layoutPadding + state.config.contentPadding
-            val y = state.config.layoutPadding +
-                    (height - state.config.layoutPadding * 2) / 3f * 2 - textOffset
+        val subtitleBaselineY = state.config.layoutPadding +
+                (height - state.config.layoutPadding * 2) / 3f * 2 - subtitleOffset
 
-            drawText(state.subtitle, 0, subtitleCount, x, y, paint)
+        canvas.apply {
+            paint.textSize = state.config.subtitleTextSize
+            paint.color = state.controls
+
+            val x = leftX
+
+            drawText(state.subtitle, 0, subtitleCount, x, subtitleBaselineY, paint)
         }
+
+        // draw datacenter chip right after the subtitle text
+        if (showChip) {
+            val subtitleCenterY = subtitleBaselineY + subtitleOffset
+            val chipLeft = leftX + subtitleWidth + state.config.chipGap
+            val chipTop = subtitleCenterY - chipHeight / 2f
+
+            canvas.apply {
+                paint.style = Paint.Style.FILL
+                paint.color = state.config.chipBackground
+
+                drawRoundRect(
+                    chipLeft,
+                    chipTop,
+                    chipLeft + chipWidth,
+                    chipTop + chipHeight,
+                    state.config.chipRadius,
+                    state.config.chipRadius,
+                    paint
+                )
+
+                paint.textSize = state.config.chipTextSize
+                paint.color = state.config.chipTextColor
+
+                drawText(
+                    "机房",
+                    chipLeft + state.config.chipHorizontalPadding,
+                    subtitleCenterY - chipOffset,
+                    paint
+                )
+            }
+        }
+        // FEATURE-HOME-REDESIGN-3.0 END
     }
 }

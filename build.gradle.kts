@@ -58,8 +58,9 @@ subprojects {
             minSdk = 21
             targetSdk = 35
 
-            versionName = "2.11.49"
-            versionCode = 211049
+            // FEATURE-HOME-REDESIGN-3.0: Bash 3.0.
+            versionName = "3.0"
+            versionCode = 300000
 
             resValue("string", "release_name", "v$versionName")
             resValue("integer", "release_code", "$versionCode")

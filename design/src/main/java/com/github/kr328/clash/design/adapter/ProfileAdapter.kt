@@ -5,7 +5,6 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.github.kr328.clash.design.databinding.AdapterProfileBinding
 import com.github.kr328.clash.design.model.ProfilePageState
-import com.github.kr328.clash.design.model.ProxyPageState
 import com.github.kr328.clash.design.ui.ObservableCurrentTime
 import com.github.kr328.clash.design.util.layoutInflater
 import com.github.kr328.clash.service.model.Profile
@@ -17,6 +16,11 @@ class ProfileAdapter(
 ) : RecyclerView.Adapter<ProfileAdapter.Holder>() {
     class Holder(val binding: AdapterProfileBinding) : RecyclerView.ViewHolder(binding.root)
 
+    // FEATURE-HOME-REDESIGN-3.0: (a) elapsed readout restored, per the
+    // original logic (HEAD): the adapter owns one ObservableCurrentTime,
+    // updateElapsed() refreshes it, and each row binding reads it. The
+    // readout is drawn on the row's second line (see
+    // adapter_profile.xml), not as a separate right-aligned view.
     private val currentTime = ObservableCurrentTime()
 
     var profiles: List<Profile> = emptyList()
@@ -42,6 +46,14 @@ class ProfileAdapter(
             return
 
         binding.profile = current
+        // FEATURE-HOME-REDESIGN-3.0 BEGIN: fade only the chip's background
+        // drawable to ~10% alpha so the "currently in use" chip reads as
+        // the design draft's light-green tint. mutate() keeps this row's
+        // drawable independent; the chip text itself is untouched and stays
+        // full-strength ?attr/colorPrimary. Done on the main thread in
+        // onBindViewHolder, like all other binding work here.
+        binding.activeChipView.background?.mutate()?.alpha = 26
+        // FEATURE-HOME-REDESIGN-3.0 END
         binding.setClicked {
             onClicked(current)
         }

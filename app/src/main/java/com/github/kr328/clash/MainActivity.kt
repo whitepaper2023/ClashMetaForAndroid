@@ -17,7 +17,10 @@ import androidx.lifecycle.lifecycleScope
 import com.github.kr328.clash.common.constants.Intents
 import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.common.util.ticker
+import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.model.Proxy
 import com.github.kr328.clash.design.MainDesign
+import com.github.kr328.clash.design.adapter.HomeNodeItem
 import com.github.kr328.clash.design.ui.ToastDuration
 import com.github.kr328.clash.util.startClashService
 import com.github.kr328.clash.util.stopClashService
@@ -27,6 +30,7 @@ import com.github.kr328.clash.core.bridge.*
 import com.github.kr328.clash.core.model.ProxySort
 import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.service.remote.IClashManager
+import com.github.kr328.clash.service.util.importedDir
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -47,7 +51,7 @@ class MainActivity : BaseActivity<MainDesign>() {
     // FEATURE-EXITIP: egress-IP pieces on the running card.
     // FEATURE-RUNCARD-V2 splits the old single line in two: exitIpType
     // is the datacenter/residential word shown after the node name,
-    // exitIpAddr is "IP Country/City" on its own line. Either is null
+    // exitIpAddr is "Country[/City] IP" on its own line. Either is null
     // when its piece is not shown. Refresh triggers: node change, a
     // failed lookup retried after 60 s, and a successful lookup refreshed
     // after 10 min. The lookup itself runs in lifecycleScope so the 1 s
@@ -59,10 +63,55 @@ class MainActivity : BaseActivity<MainDesign>() {
     private var exitIpLastSuccessMs: Long = 0L
     private var exitIpFetching: Boolean = false
 
+    // FEATURE-HOME-REDESIGN-3.0: home node list state. The chips show
+    // only the groups that really exist in the config, from this fixed
+    // set; anything else in the config (GLOBAL, other selectors) is
+    // not a home group. Default group is the first Selector among
+    // them, the same rule resolveCurrentNode uses. lastHomeItems is
+    // the last list pushed to the design: the 1 s ticker re-queries
+    // the group but only re-submits when something actually changed,
+    // so the RecyclerView never flickers on a no-op tick.
+    private var homeGroupNames: List<String> = emptyList()
+    private var homeSelectedGroup: String? = null
+    private var lastHomeItems: List<HomeNodeItem> = emptyList()
+    private var homeSpeedTesting: Boolean = false
+    private var lastCurrentNode: String? = null
+
     override suspend fun main() {
         val design = MainDesign(this)
 
         setContentDesign(design)
+
+        // FEATURE-HOME-REDESIGN-3.0: payload callbacks (Request is an
+        // enum and cannot carry a name). Both run their core calls in
+        // lifecycleScope: a tap must never block the UI thread on a
+        // remote call.
+        design.onHomeNodeClick = { name ->
+            lifecycleScope.launch {
+                val group = homeSelectedGroup ?: return@launch
+                val tapped = lastHomeItems.find { it.name == name }
+                withClash {
+                    patchSelector(group, name)
+                }
+                // Immediate hero update when the tapped group is the
+                // one the hero reads from; otherwise the 1 s ticker
+                // picks the change up. A group row has no protocol.
+                if (group == currentNodeGroup) {
+                    design.setCurrentNode(name)
+                    design.setCurrentNodeType(
+                        if (tapped?.isGroup == true) null else tapped?.type
+                    )
+                }
+                design.refreshHomeNodes()
+            }
+        }
+        design.onHomeGroupClick = { name ->
+            lifecycleScope.launch {
+                homeSelectedGroup = name
+                design.setHomeGroups(homeGroupNames, name)
+                design.refreshHomeNodes()
+            }
+        }
 
         design.fetch()
 
@@ -103,10 +152,44 @@ class MainActivity : BaseActivity<MainDesign>() {
                         // FEATURE-1C END
                         MainDesign.Request.OpenProfiles ->
                             startActivity(ProfilesActivity::class.intent)
-                        MainDesign.Request.OpenProviders ->
-                            startActivity(ProvidersActivity::class.intent)
                         MainDesign.Request.OpenSettings ->
                             startActivity(SettingsActivity::class.intent)
+                        // FEATURE-HOME-REDESIGN-3.0 BEGIN: mode tabs
+                        // (same session-override mechanism as
+                        // ProxyActivity's PatchMode -- no new API),
+                        // columns toggle and whole-group speed test.
+                        MainDesign.Request.SetModeRule ->
+                            design.patchHomeMode(TunnelState.Mode.Rule)
+                        MainDesign.Request.SetModeGlobal ->
+                            design.patchHomeMode(TunnelState.Mode.Global)
+                        MainDesign.Request.SetModeDirect ->
+                            design.patchHomeMode(TunnelState.Mode.Direct)
+                        MainDesign.Request.ToggleHomeColumns -> {
+                            uiStore.homeColumns =
+                                if (uiStore.homeColumns == 1) 2 else 1
+                            design.setHomeColumns(uiStore.homeColumns)
+                        }
+                        MainDesign.Request.TestHomeGroup -> {
+                            val group = homeSelectedGroup
+                            if (clashRunning && group != null && !homeSpeedTesting) {
+                                homeSpeedTesting = true
+                                design.setHomeSpeedTesting(true)
+                                launch {
+                                    try {
+                                        withClash {
+                                            healthCheck(group)
+                                        }
+                                    } catch (e: Exception) {
+                                        Log.w("bash-home", "healthCheck failed", e)
+                                    } finally {
+                                        homeSpeedTesting = false
+                                        design.setHomeSpeedTesting(false)
+                                        design.refreshHomeNodes()
+                                    }
+                                }
+                            }
+                        }
+                        // FEATURE-HOME-REDESIGN-3.0 END
                     }
                 }
                 if (clashRunning) {
@@ -138,24 +221,271 @@ class MainActivity : BaseActivity<MainDesign>() {
         val state = withClash {
             queryTunnelState()
         }
-        val providers = withClash {
-            queryProviders()
-        }
 
         setMode(state.mode)
-        setHasProviders(providers.isNotEmpty())
+        setHomeColumns(uiStore.homeColumns)
 
         withProfile {
             setProfileName(queryActive()?.name)
         }
+
+        // FEATURE-HOME-REDESIGN-3.0: home groups/nodes. Running loads
+        // the live groups; stopped parses the node names off disk
+        // (see loadHomeOffline). Providers no longer has a home entry
+        // -- it lives in the proxy page overflow menu now -- so
+        // queryProviders is not called here any more.
+        if (clashRunning) {
+            loadHomeLive()
+        } else {
+            loadHomeOffline()
+        }
     }
 
     private suspend fun MainDesign.fetchTraffic() {
-        val node = withClash {
+        val (node, type) = withClash {
             setForwarded(queryTrafficTotal())
-            resolveCurrentNode().also { setCurrentNode(it) }
+            resolveCurrentNode()
         }
+        lastCurrentNode = node
+        setCurrentNode(node)
+        setCurrentNodeType(type)
+        refreshHomeNodes()
         refreshExitIpIfNeeded(node)
+    }
+
+    // FEATURE-HOME-REDESIGN-3.0: live home groups. Only the three
+    // names in HOME_GROUP_NAMES that really exist in the config get
+    // chips; the default is the first Selector among them (the same
+    // rule resolveCurrentNode uses), else the first one present.
+    // A missing group is simply not drawn -- no crash, no placeholder.
+    // A group the user already picked survives a re-fetch (rotation,
+    // profile reload); only a group that no longer exists falls back
+    // to the default.
+    private suspend fun MainDesign.loadHomeLive() {
+        val names = withClash {
+            queryProxyGroupNames(false)
+        }.filter { it in HOME_GROUP_NAMES }
+        homeGroupNames = names
+        if (names.isEmpty()) {
+            homeSelectedGroup = null
+            setHomeGroups(emptyList(), null)
+            lastHomeItems = emptyList()
+            setHomeNodes(emptyList())
+            return
+        }
+        var defaultGroup: String? = null
+        for (name in names) {
+            val group = withClash {
+                queryProxyGroup(name, ProxySort.Default)
+            }
+            if (group.type == "Selector") {
+                defaultGroup = name
+                break
+            }
+        }
+        homeSelectedGroup = homeSelectedGroup?.takeIf { it in names }
+            ?: (defaultGroup ?: names.first())
+        setHomeGroups(names, homeSelectedGroup)
+        refreshHomeNodes()
+    }
+
+    // FEATURE-HOME-REDESIGN-3.0: re-query the selected home group and
+    // push the rows. Runs on the 1 s ticker (same cadence as the old
+    // resolveCurrentNode query) and after every select / speed test.
+    // Only re-submits when the mapped list changed, so a no-op tick
+    // never disturbs the RecyclerView. Usage display rows (📊/📈 fake
+    // socks5 entries) are left out: tapping one would patchSelector
+    // onto a fake node.
+    private suspend fun MainDesign.refreshHomeNodes() {
+        if (!clashRunning) return
+        val groupName = homeSelectedGroup ?: return
+        val group = withClash {
+            queryProxyGroup(groupName, uiStore.proxySort)
+        }
+        val selectable = group.type == "Selector"
+        val items = group.proxies
+            .filter { !it.name.startsWith("📊") && !it.name.startsWith("📈") }
+            .map {
+                HomeNodeItem(
+                    name = it.name,
+                    type = it.type,
+                    delayText = delayTextOf(it),
+                    selected = it.name == group.now,
+                    // Same rule as ProxyActivity: only a Selector
+                    // group's rows are clickable. A url-test / fallback
+                    // group's rows show delays but never switch.
+                    clickable = selectable,
+                    isGroup = it.isGroup,
+                )
+            }
+        if (items != lastHomeItems) {
+            lastHomeItems = items
+            setHomeNodes(items)
+        }
+    }
+
+    // FEATURE-HOME-REDESIGN-3.0: stopped home list. Node names come
+    // off disk (config.yaml `proxies:` plus every downloaded provider
+    // file), the same line parser DomainNodeActivity uses for its
+    // target list, restricted to the `proxies:` section so group names
+    // never leak in as rows. Delays read "—" and rows are not
+    // clickable. A provider-backed config whose provider files were
+    // never downloaded yields an empty list and the empty-state text.
+    private suspend fun MainDesign.loadHomeOffline() {
+        homeSelectedGroup = null
+        homeSpeedTesting = false
+        setHomeSpeedTesting(false)
+        setHomeGroups(emptyList(), null)
+        val items = loadOfflineNodes()
+        lastHomeItems = items
+        setHomeNodes(items)
+    }
+
+    private suspend fun loadOfflineNodes(): List<HomeNodeItem> {
+        val uuid = withProfile { queryActive()?.uuid } ?: return emptyList()
+        return withContext(Dispatchers.IO) {
+            val seen = LinkedHashSet<String>()
+            val items = ArrayList<HomeNodeItem>()
+            fun offer(name: String, type: String) {
+                if (name.isNotBlank() && seen.add(name)) {
+                    items.add(
+                        HomeNodeItem(
+                            name = name,
+                            type = type,
+                            delayText = "—",
+                            selected = name == lastCurrentNode,
+                            clickable = false,
+                        )
+                    )
+                }
+            }
+            val dir = importedDir.resolve(uuid.toString())
+            val config = dir.resolve("config.yaml")
+            if (config.exists()) {
+                runCatching { parseDiskProxies(config.readLines()) }
+                    .getOrNull()?.forEach { offer(it.first, it.second) }
+            }
+            val providersDir = dir.resolve("providers")
+            if (providersDir.exists()) {
+                providersDir.listFiles()
+                    ?.filter {
+                        it.isFile &&
+                            (it.name.endsWith(".yaml") || it.name.endsWith(".yml"))
+                    }
+                    ?.sortedBy { it.name }
+                    ?.forEach { file ->
+                        runCatching { parseDiskProxies(file.readLines()) }
+                            .getOrNull()?.forEach { offer(it.first, it.second) }
+                    }
+            }
+            items
+        }
+    }
+
+    // FEATURE-HOME-REDESIGN-3.0: `proxies:`-section names (+type)
+    // from a config or provider YAML file. Line-based, mirroring
+    // DomainNodeActivity.parseConfigNodeNames: block style
+    // (`- name:` followed by an indented `type:`) and flow style
+    // (`- {name: X, type: vless, ...}`). Anything outside the
+    // `proxies:` section (notably `proxy-groups:` names) is ignored.
+    private fun parseDiskProxies(lines: List<String>): List<Pair<String, String>> {
+        val values = ArrayList<Pair<String, String>>()
+        var section = ""
+        var current: String? = null
+        var currentType = ""
+        fun flush() {
+            val name = current
+            if (name != null) values.add(name to currentType)
+            current = null
+            currentType = ""
+        }
+        for (raw in lines) {
+            if (raw.isBlank()) continue
+            val trimmed = raw.trimStart()
+            if (trimmed.startsWith("#")) continue
+            if (!raw.startsWith(" ") && !raw.startsWith("\t") &&
+                !trimmed.startsWith("- ")
+            ) {
+                val colon = trimmed.indexOf(':')
+                section = if (colon > 0) trimmed.substring(0, colon) else ""
+                continue
+            }
+            if (section != "proxies") continue
+            if (trimmed.startsWith("- name:")) {
+                flush()
+                var name = trimmed.removePrefix("- name:").trim()
+                name = if (name.startsWith("\"") || name.startsWith("'"))
+                    name.trim('"', '\'').trim()
+                else
+                    name.substringBefore("#").trim()
+                current = name
+            } else if (trimmed.startsWith("- {")) {
+                flush()
+                val name = extractFlowField(trimmed, "name:")
+                val type = extractFlowField(trimmed, "type:") ?: ""
+                if (name != null) values.add(name to type)
+            } else if (current != null && trimmed.startsWith("type:")) {
+                currentType = trimmed.removePrefix("type:").trim()
+                    .substringBefore("#").trim()
+            }
+        }
+        flush()
+        return values
+    }
+
+    // Same field-boundary match as DomainNodeActivity
+    // .extractFlowMappingName, generalized to any field: a bare
+    // indexOf("name:") would also match the "name:" inside `username:`.
+    private fun extractFlowField(item: String, field: String): String? {
+        var searchFrom = 0
+        while (true) {
+            val idx = item.indexOf(field, searchFrom)
+            if (idx < 0) return null
+            val before = if (idx == 0) ' ' else item[idx - 1]
+            if (before != '{' && before != ' ' && before != ',' && before != '"') {
+                searchFrom = idx + field.length
+                continue
+            }
+            var rest = item.substring(idx + field.length).trim()
+            if (rest.isEmpty()) return null
+            if (rest[0] == '"' || rest[0] == '\'') {
+                val quote = rest[0]
+                val end = rest.indexOf(quote, 1)
+                if (end <= 0) return null
+                return rest.substring(1, end)
+            }
+            return rest.substringBefore(",").substringBefore("}").trim()
+                .substringBefore("#").trim().ifBlank { null }
+        }
+    }
+
+    // FEATURE-HOME-REDESIGN-3.0: mode switch from the home tabs. Same
+    // session-override mechanism as ProxyActivity's PatchMode (read
+    // override, set mode, write back) -- no new API. The toast is the
+    // same "only valid for this session" note the proxy page shows.
+    // Tabs update optimistically; the next fetch() re-reads the tunnel
+    // state. Clearing currentNodeGroup re-scans the node source group:
+    // Global mode reads GLOBAL, Rule mode the first Selector.
+    private suspend fun MainDesign.patchHomeMode(mode: TunnelState.Mode) {
+        showToast(DesignR.string.mode_switch_tips, ToastDuration.Long)
+        withClash {
+            val o = queryOverride(Clash.OverrideSlot.Session)
+            o.mode = mode
+            patchOverride(Clash.OverrideSlot.Session, o)
+        }
+        setMode(mode)
+        currentNodeGroup = null
+    }
+
+    // FEATURE-HOME-REDESIGN-3.0: delay text for a home row, same
+    // tri-state as ProxyViewState (Delay alone is 0xffff for both
+    // untested and failed): never tested -> "未测", tested and failed
+    // -> "-1", tested and alive -> "Nms".
+    private fun delayTextOf(proxy: Proxy): String = when {
+        !proxy.tested -> "未测"
+        !proxy.alive -> "-1"
+        proxy.delay in 0..Short.MAX_VALUE -> "${proxy.delay}ms"
+        else -> "-1"
     }
 
     // FEATURE-EXITIP: decides whether the egress-IP line needs a (re)fetch
@@ -215,7 +545,7 @@ class MainActivity : BaseActivity<MainDesign>() {
     // and returns an ASCII name, the country code is used instead.
     // FEATURE-RUNCARD-V2: returns (type, addr), where type is the
     // datacenter/residential word (or null when hosting is unknown)
-    // and addr is "IP Country/City", "IP Country", or just "IP". Any
+    // and addr is "Country[/City] IP", "Country IP", or just "IP". Any
     // failure yields null and the card simply shows no IP lines.
     private suspend fun fetchExitIpInfo(): Pair<String?, String?>? = withContext(Dispatchers.IO) {
         val conn = URL("http://ip-api.com/json?fields=status,query,country,countryCode,city,regionName,hosting&lang=zh-CN")
@@ -235,9 +565,13 @@ class MainActivity : BaseActivity<MainDesign>() {
             }
             val city = json.optString("city").takeIf { it.isNotEmpty() }
                 ?: json.optString("regionName").takeIf { it.isNotEmpty() }
+            // FEATURE-HOME-REDESIGN-3.0: (h) demo order is country
+            // first, IP last ("新加坡 129.221.185.227"); the city sits
+            // between country and IP and is dropped when it repeats
+            // the country (e.g. Singapore city in Singapore).
             val addr = when {
-                country != null && city != null -> "$ip $country/$city"
-                country != null -> "$ip $country"
+                country != null && city != null && !city.equals(country, ignoreCase = true) -> "$country/$city $ip"
+                country != null -> "$country $ip"
                 else -> ip
             }
             val hosting = if (json.has("hosting")) json.optBoolean("hosting") else null
@@ -257,21 +591,33 @@ class MainActivity : BaseActivity<MainDesign>() {
         }
     }
 
-    // FEATURE-CURNODE: the node shown on the running card. Global mode
-    // shows GLOBAL's current node; rule mode shows the current node of
-    // the first manually-selectable (Selector) group, which is the main
-    // selector in this app's configs; direct mode and configs without a
-    // Selector show no node. Blank `now` means nothing selected yet.
-    private suspend fun IClashManager.resolveCurrentNode(): String? {
+    // FEATURE-CURNODE: the node shown on the hero card, plus its
+    // protocol. Global mode shows GLOBAL's current node; rule mode
+    // shows the current node of the first manually-selectable
+    // (Selector) group, which is the main selector in this app's
+    // configs; direct mode and configs without a Selector show no
+    // node. Blank `now` means nothing selected yet. The protocol is
+    // the Proxy.type of that node; a group `now` yields null (a
+    // "Selector" is not a protocol and the protocol view hides).
+    private suspend fun IClashManager.resolveCurrentNode(): Pair<String?, String?> {
+        fun typeOf(group: com.github.kr328.clash.core.model.ProxyGroup, now: String?): String? {
+            val proxy = now?.let { n -> group.proxies.find { it.name == n } } ?: return null
+            return if (proxy.isGroup) null else proxy.type.takeIf { it.isNotBlank() }
+        }
         return when (queryTunnelState().mode) {
-            TunnelState.Mode.Direct -> null
-            TunnelState.Mode.Global ->
-                queryProxyGroup("GLOBAL", ProxySort.Default).now.takeIf { it.isNotBlank() }
+            TunnelState.Mode.Direct -> null to null
+            TunnelState.Mode.Global -> {
+                val group = queryProxyGroup("GLOBAL", ProxySort.Default)
+                val now = group.now.takeIf { it.isNotBlank() }
+                now to typeOf(group, now)
+            }
             else -> {
                 currentNodeGroup?.let { name ->
                     val group = queryProxyGroup(name, ProxySort.Default)
-                    if (group.type == "Selector")
-                        return group.now.takeIf { it.isNotBlank() }
+                    if (group.type == "Selector") {
+                        val now = group.now.takeIf { it.isNotBlank() }
+                        return now to typeOf(group, now)
+                    }
                     currentNodeGroup = null
                 }
                 for (name in queryProxyGroupNames(false)) {
@@ -280,10 +626,11 @@ class MainActivity : BaseActivity<MainDesign>() {
                     val group = queryProxyGroup(name, ProxySort.Default)
                     if (group.type == "Selector") {
                         currentNodeGroup = name
-                        return group.now.takeIf { it.isNotBlank() }
+                        val now = group.now.takeIf { it.isNotBlank() }
+                        return now to typeOf(group, now)
                     }
                 }
-                null
+                null to null
             }
         }
     }
@@ -386,5 +733,12 @@ class MainActivity : BaseActivity<MainDesign>() {
             .build()
 
         ShortcutManagerCompat.setDynamicShortcuts(this, listOf(toggle, start, stop))
+    }
+
+    companion object {
+        // FEATURE-HOME-REDESIGN-3.0: the only groups that get home
+        // chips, in config order. A name here that does not exist in
+        // the config is simply not drawn.
+        private val HOME_GROUP_NAMES = setOf("Oracle", "自动选择", "故障转移")
     }
 }

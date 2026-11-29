@@ -2,6 +2,8 @@ package com.github.kr328.clash.design.component
 
 import android.content.Context
 import android.graphics.Color
+import android.util.TypedValue
+import androidx.core.content.ContextCompat
 import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.util.getPixels
 import com.github.kr328.clash.design.util.resolveThemedColor
@@ -13,12 +15,49 @@ class ProxyViewConfig(val context: Context, var proxyLine: Int) {
     val clickableBackground =
         context.resolveThemedResourceId(android.R.attr.selectableItemBackground)
 
-    val selectedControl = context.resolveThemedColor(com.google.android.material.R.attr.colorOnPrimary)
-    val selectedBackground = context.resolveThemedColor(com.google.android.material.R.attr.colorPrimary)
+    // FEATURE-HOME-REDESIGN-3.0 BEGIN: selected rows no longer get a green
+    // fill; the background stays the same as unselected (the background
+    // interpolation in ProxyViewState is therefore a no-op, kept as-is)
+    // and selection is shown by a green border drawn in ProxyView.draw().
+    // Text must stay readable on the surface, so the selected control color
+    // is colorOnSurface now, not colorOnPrimary (white-on-green).
+    val selectedControl = context.resolveThemedColor(com.google.android.material.R.attr.colorOnSurface)
+    val selectedBackground: Int
+        get() = unselectedBackground
+    // FEATURE-HOME-REDESIGN-3.0 END
 
     val unselectedControl = context.resolveThemedColor(com.google.android.material.R.attr.colorOnSurface)
     val unselectedBackground: Int
         get() = if (proxyLine==1) Color.TRANSPARENT else colorSurface
+
+    // FEATURE-HOME-REDESIGN-3.0 BEGIN: per-segment text sizes (sp, computed
+    // here so dimens.xml stays untouched) and the Bash 3.0 row colors.
+    // Design: node name 17sp, protocol/subtitle 14sp, delay 15sp,
+    // datacenter chip text 12sp; single-line rows are a fixed 64dp tall.
+    private fun sp(value: Float): Float =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, context.resources.displayMetrics)
+
+    private fun dp(value: Float): Float =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, context.resources.displayMetrics)
+
+    val titleTextSize = sp(17f)
+    val subtitleTextSize = sp(14f)
+    val delayTextSize = sp(15f)
+    val chipTextSize = sp(12f)
+
+    val singleLineHeight = dp(64f)
+    val selectedBorderWidth = dp(1.5f)
+    val chipHorizontalPadding = dp(6f)
+    val chipVerticalPadding = dp(1f)
+    val chipGap = dp(6f)
+    val chipRadius = dp(4f)
+
+    val borderColor = ContextCompat.getColor(context, R.color.color_bash_green)
+    val delayAliveColor = ContextCompat.getColor(context, R.color.color_bash_green_dark_text)
+    val delayMutedColor = ContextCompat.getColor(context, R.color.color_bash_muted)
+    val chipBackground = ContextCompat.getColor(context, R.color.color_bash_chip_datacenter_bg)
+    val chipTextColor = ContextCompat.getColor(context, R.color.color_bash_green_dark_text)
+    // FEATURE-HOME-REDESIGN-3.0 END
 
     val layoutPadding = context.getPixels(R.dimen.proxy_layout_padding).toFloat()
     val contentPadding

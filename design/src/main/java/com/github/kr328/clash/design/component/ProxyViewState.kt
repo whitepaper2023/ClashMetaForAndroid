@@ -25,6 +25,14 @@ class ProxyViewState(
     var background: Int = config.unselectedBackground
     var controls: Int = config.unselectedControl
 
+    // FEATURE-HOME-REDESIGN-3.0 BEGIN: public selection flag (the private
+    // `selected` below is not visible to ProxyView.draw(), which needs it
+    // for the green selection border) and the delay text color, decided
+    // here from the same tri-state result as delayText.
+    var isSelected: Boolean = false
+    var delayColor: Int = config.delayMutedColor
+    // FEATURE-HOME-REDESIGN-3.0 END
+
     private var selected: Boolean = false
     private var parentNow: String = ""
     private var linkNow: String? = null
@@ -71,10 +79,23 @@ class ProxyViewState(
         }
         // FEATURE-4 END
 
+        // FEATURE-HOME-REDESIGN-3.0 BEGIN: only a live, measured delay
+        // ("Nms") is drawn dark green; "未测" and "-1" stay muted. The
+        // color follows the text that was just computed, so the two can
+        // never disagree (e.g. alive but out-of-range delay shows "-1"
+        // in muted, not green).
+        delayColor = if (delayText.endsWith("ms")) config.delayAliveColor else config.delayMutedColor
+        // FEATURE-HOME-REDESIGN-3.0 END
+
         if (parentNow !== parent.now) {
             parentNow = parent.now
             selected = proxy.name == parent.now
         }
+
+        // FEATURE-HOME-REDESIGN-3.0 BEGIN: mirror the private selection
+        // flag for ProxyView.draw().
+        isSelected = selected
+        // FEATURE-HOME-REDESIGN-3.0 END
 
         controls = if (selected) config.selectedControl else config.unselectedControl
 

@@ -3,6 +3,8 @@ package com.github.kr328.clash.design
 import android.content.Context
 import android.content.res.ColorStateList
 import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
 import android.widget.Toast
 import androidx.viewpager2.widget.ViewPager2
 import com.github.kr328.clash.core.model.Proxy
@@ -33,6 +35,11 @@ class ProxyDesign(
         object ReLaunch : Request()
         // FEATURE-PASTE: open the paste-a-node dialog.
         object PasteProxy : Request()
+        // FEATURE-HOME-REDESIGN-3.0 BEGIN: open the Providers page. The 3.0
+        // home rev6 buttons have no Providers entry, so it lives in this
+        // page's overflow menu instead of being dropped.
+        object OpenProviders : Request()
+        // FEATURE-HOME-REDESIGN-3.0 END
 
         data class PatchMode(val mode: TunnelState.Mode?) : Request()
         data class Reload(val index: Int) : Request()
@@ -68,6 +75,36 @@ class ProxyDesign(
             adapter.states[binding.pagesView.currentItem].urlTesting = value
         }
 
+    // FEATURE-HOME-REDESIGN-3.0 BEGIN: live per-group row counts for the
+    // "节点列表（N）" header (never a hardcoded number: groups reload,
+    // filters hide rows, and pasted nodes add rows).
+    private val groupCounts = IntArray(groupNames.size)
+
+    private fun updateProxyListHeader() {
+        val count = groupCounts.getOrElse(binding.pagesView.currentItem) { 0 }
+
+        binding.proxyListTitleView.text =
+            context.getString(R.string.proxy_node_list_count, count)
+    }
+
+    // FEATURE-HOME-REDESIGN-3.0: TabLayout exposes no textSize attribute
+    // and styles.xml is owned by the home agent, so the 15sp group-tab
+    // text size from inner-proxy.html is set on the tab TextViews
+    // directly. Defensive traversal: if the Material internals change,
+    // this silently no-ops instead of crashing.
+    private fun applyProxyTabTextSize() {
+        val strip = binding.tabLayoutView.getChildAt(0) as? ViewGroup ?: return
+
+        for (i in 0 until strip.childCount) {
+            val tabView = strip.getChildAt(i) as? ViewGroup ?: continue
+
+            for (j in 0 until tabView.childCount) {
+                (tabView.getChildAt(j) as? TextView)?.textSize = 15f
+            }
+        }
+    }
+    // FEATURE-HOME-REDESIGN-3.0 END
+
     override val root: View = binding.root
 
     suspend fun updateGroup(
@@ -80,6 +117,15 @@ class ProxyDesign(
         adapter.updateAdapter(position, proxies, selectable, parent, links)
 
         adapter.states[position].urlTesting = false
+
+        // FEATURE-HOME-REDESIGN-3.0 BEGIN: remember this group's live row
+        // count for the "节点列表（N）" header; refresh the header only
+        // when this is the page on screen.
+        groupCounts[position] = proxies.size
+
+        if (position == binding.pagesView.currentItem)
+            updateProxyListHeader()
+        // FEATURE-HOME-REDESIGN-3.0 END
 
         updateUrlTestButtonStatus()
     }
@@ -113,6 +159,9 @@ class ProxyDesign(
             binding.elevationView.visibility = View.GONE
             binding.pagesView.visibility = View.GONE
             binding.urlTestFloatView.visibility = View.GONE
+            // FEATURE-HOME-REDESIGN-3.0 BEGIN
+            binding.proxyListHeaderView.visibility = View.GONE
+            // FEATURE-HOME-REDESIGN-3.0 END
         } else {
             binding.urlTestFloatView.supportImageTintList = ColorStateList.valueOf(
                 context.resolveThemedColor(com.google.android.material.R.attr.colorOnPrimary)
@@ -156,6 +205,11 @@ class ProxyDesign(
 
                     override fun onPageSelected(position: Int) {
                         uiStore.proxyLastGroup = groupNames[position]
+
+                        // FEATURE-HOME-REDESIGN-3.0 BEGIN: the header count
+                        // follows the page on screen.
+                        updateProxyListHeader()
+                        // FEATURE-HOME-REDESIGN-3.0 END
                     }
                 })
             }
@@ -163,6 +217,13 @@ class ProxyDesign(
             TabLayoutMediator(binding.tabLayoutView, binding.pagesView) { tab, index ->
                 tab.text = groupNames[index]
             }.attach()
+
+            // FEATURE-HOME-REDESIGN-3.0 BEGIN: 15sp group-tab text (the tabs
+            // exist synchronously once the mediator is attached) and the
+            // initial header count (0 until the first updateGroup lands).
+            applyProxyTabTextSize()
+            updateProxyListHeader()
+            // FEATURE-HOME-REDESIGN-3.0 END
 
             val initialPosition = groupNames.indexOf(uiStore.proxyLastGroup)
 
@@ -191,9 +252,17 @@ class ProxyDesign(
         if (urlTesting) {
             binding.urlTestView.visibility = View.GONE
             binding.urlTestProgressView.visibility = View.VISIBLE
+            // FEATURE-HOME-REDESIGN-3.0 BEGIN: the header speed-test button
+            // hides while a test runs, mirroring the top-bar icon; the
+            // top-bar progress spinner is the running indicator.
+            binding.proxySpeedTestView.visibility = View.GONE
+            // FEATURE-HOME-REDESIGN-3.0 END
         } else {
             binding.urlTestView.visibility = View.VISIBLE
             binding.urlTestProgressView.visibility = View.GONE
+            // FEATURE-HOME-REDESIGN-3.0 BEGIN
+            binding.proxySpeedTestView.visibility = View.VISIBLE
+            // FEATURE-HOME-REDESIGN-3.0 END
         }
     }
 }

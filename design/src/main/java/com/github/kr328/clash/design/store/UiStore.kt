@@ -41,6 +41,14 @@ class UiStore(context: Context) {
         defaultValue = false,
     )
 
+    // FEATURE-HOME-REDESIGN-3.0: home node list columns (rev6).
+    // 1 = single column (4 rows per screen), 2 = two columns
+    // (8 cards per screen). Default 1.
+    var homeColumns: Int by store.int(
+        key = "home_columns",
+        defaultValue = 1,
+    )
+
     var proxyExcludeNotSelectable by store.boolean(
         key = "proxy_exclude_not_selectable",
         defaultValue = false,

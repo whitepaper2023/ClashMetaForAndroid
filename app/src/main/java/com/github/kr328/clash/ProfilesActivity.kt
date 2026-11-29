@@ -31,6 +31,11 @@ class ProfilesActivity : BaseActivity<ProfilesDesign>() {
 
         setContentDesign(design)
 
+        // FEATURE-HOME-REDESIGN-3.0: (a) 1-minute ticker restored, per
+        // the original logic (HEAD): it only feeds the row's
+        // elapsed-time readout ("订阅 · x 分钟前"). The activityStarted
+        // guard is the original one -- no ticks while the activity is
+        // in the background.
         val ticker = ticker(TimeUnit.MINUTES.toMillis(1))
 
         while (isActive) {
@@ -154,6 +159,8 @@ class ProfilesActivity : BaseActivity<ProfilesDesign>() {
                             design.showProfileQrCode(it.profile)
                     }
                 }
+                // FEATURE-HOME-REDESIGN-3.0: (a) ticker branch restored,
+                // per the original logic (HEAD).
                 if (activityStarted) {
                     ticker.onReceive {
                         design.updateElapsed()
