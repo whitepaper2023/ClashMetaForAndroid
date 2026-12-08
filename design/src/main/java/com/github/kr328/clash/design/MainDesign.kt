@@ -414,15 +414,28 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         updateSubtitle()
         updateSpeedTestEnabled()
 
+        // FEATURE-HOME-STOPPED-DIM-3.0.3 (Boss 2026-12-09): while
+        // stopped, only what can still be set stays black; the rest
+        // goes grey. Black while stopped: power (starts the VPN),
+        // speed test (offline probe), column toggle (display pref),
+        // bottom 6 (they open their pages). Grey while stopped:
+        // profile name + subtitle + mode tabs (nothing to set -- the
+        // tabs only toast), hero rows (no live data), group chips
+        // (a tap only moves the highlight, refreshHomeNodes is a
+        // no-op while stopped so the list never follows), the list
+        // title, and the node rows (a tap cannot switch nodes
+        // without the core running).
         val dimmed = if (running) 1f else 0.45f
         binding.homeTopBar.alpha = dimmed
         binding.heroNodeRow.alpha = dimmed
         binding.heroExitLine.alpha = dimmed
         binding.heroTrafficLine.alpha = dimmed
-        binding.controlRow.alpha = 1f
-        binding.sectionHeader.alpha = 1f
-        binding.nodeListFrame.alpha = 1f
-        binding.bottomGrid.alpha = dimmed
+        binding.groupChipRow.alpha = dimmed
+        binding.viewModeTouch.alpha = 1f
+        binding.nodeListTitle.alpha = dimmed
+        binding.speedTestTouch.alpha = 1f
+        binding.nodeListFrame.alpha = dimmed
+        binding.bottomGrid.alpha = 1f
 
         setInteractiveEnabled(binding.homeContent, running)
     }
@@ -432,8 +445,8 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         if (view === binding.nodeListView) return
         // FEATURE-HOME-REDESIGN-3.0: (g) the bottom 6 entries stay
         // usable while stopped -- skip this whole subtree so the walk
-        // never disables them. Their dimmed look still comes from
-        // bottomGrid.alpha in applyRunningState.
+        // never disables them. They also stay black while stopped
+        // (FEATURE-HOME-STOPPED-DIM-3.0.3: bottomGrid.alpha is 1f).
         if (view === binding.bottomGrid) return
         // The speed test touch frame is owned by
         // updateSpeedTestEnabled (running && !testing); the walk must
@@ -444,8 +457,9 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         // while stopped; the mode tabs stay enabled too, but only to
         // give feedback (a stopped tap shows the "start the proxy
         // first" toast in MainActivity instead of patching the mode).
-        // Their dimmed look still comes from homeTopBar/controlRow
-        // .alpha in applyRunningState, same as the bottom grid.
+        // The toggle stays black while stopped
+        // (FEATURE-HOME-STOPPED-DIM-3.0.3); the mode tabs are grey
+        // via homeTopBar.alpha.
         if (view === binding.viewModeTouch) return
         if (view === binding.modeTabRuleTouch) return
         if (view === binding.modeTabGlobalTouch) return
