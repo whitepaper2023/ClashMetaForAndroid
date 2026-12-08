@@ -372,11 +372,16 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
     }
 
     private fun updateSpeedTestEnabled() {
-        binding.speedTestTouch.isEnabled = running && !speedTesting
+        // FEATURE-HOME-OFFLINE-PROBE-3.0.3: the button stays live
+        // while stopped too -- it runs the direct TCP probe then
+        // (TestHomeGroup branches on `running`), so the boss can pick
+        // a node before starting the VPN.
+        binding.speedTestTouch.isEnabled = !speedTesting
     }
 
     // FEATURE-HOME-REDESIGN-3.0: off state (demo .off). The power
-    // button stays fully live; everything else greys (alpha 0.45).
+    // button stays fully live; the top bar and hero rows grey (alpha
+    // 0.45) because there is no live data while stopped.
     // (g) The bottom 6 entries are the exception to the old rev6 rule
     // of "grey the whole screen": they stay clickable while stopped
     // (the old labels opened their pages while stopped, so rules can
@@ -389,9 +394,15 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
     // 不是固定的"). The mode tabs stay enabled as well, but only to
     // give feedback: a stopped tap shows the "start the proxy first"
     // toast in MainActivity instead of patching the mode (patchHomeMode
-    // needs the core running). Group chips and the speed test stay
-    // disabled while stopped, and the node rows stay under the
-    // adapter's own stopped logic (item.clickable).
+    // needs the core running). Group chips stay disabled while stopped
+    // (none exist then anyway -- setHomeGroups gets an empty list),
+    // and the node rows stay under the adapter's own stopped logic
+    // (item.clickable).
+    // FEATURE-HOME-OFFLINE-PROBE-3.0.3: the node list area (section
+    // header + control row + list frame) no longer greys while
+    // stopped -- the speed test runs the direct probe then, so the
+    // area is usable, not dead. Only the top bar and hero (no live
+    // data) stay dimmed.
     private fun applyRunningState() {
         binding.powerButtonCard.setCardBackgroundColor(
             if (running) green else powerOffBg
@@ -408,9 +419,9 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         binding.heroNodeRow.alpha = dimmed
         binding.heroExitLine.alpha = dimmed
         binding.heroTrafficLine.alpha = dimmed
-        binding.controlRow.alpha = dimmed
-        binding.sectionHeader.alpha = dimmed
-        binding.nodeListFrame.alpha = dimmed
+        binding.controlRow.alpha = 1f
+        binding.sectionHeader.alpha = 1f
+        binding.nodeListFrame.alpha = 1f
         binding.bottomGrid.alpha = dimmed
 
         setInteractiveEnabled(binding.homeContent, running)

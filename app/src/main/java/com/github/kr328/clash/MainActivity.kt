@@ -2,6 +2,7 @@ package com.github.kr328.clash
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import android.util.Log
 import android.os.Build
 import android.os.Bundle
@@ -32,11 +33,15 @@ import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.service.remote.IClashManager
 import com.github.kr328.clash.service.util.importedDir
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.URL
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
@@ -88,21 +93,32 @@ class MainActivity : BaseActivity<MainDesign>() {
         // remote call.
         design.onHomeNodeClick = { name ->
             lifecycleScope.launch {
-                val group = homeSelectedGroup ?: return@launch
-                val tapped = lastHomeItems.find { it.name == name }
-                withClash {
-                    patchSelector(group, name)
-                }
-                // Immediate hero update when the tapped group is the
-                // one the hero reads from; otherwise the 1 s ticker
-                // picks the change up. A group row has no protocol.
-                if (group == currentNodeGroup) {
+                if (!clashRunning) return@launch
+                val tapped = lastHomeItems.find { it.name == name } ?: return@launch
+                // FEATURE-HOME-SELECT-3.0.3: a home tap always patches
+                // the *effective* group -- GLOBAL in global mode, the
+                // first Selector in rule mode (the same rule
+                // resolveCurrentNode reads the hero from). Patching the
+                // viewed group was wrong twice over: a url-test /
+                // fallback group cannot be patched at all, and in
+                // global mode the viewed group is not what routes
+                // traffic. If the effective group does not contain the
+                // tapped node, say so instead of failing silently.
+                val patched = patchEffectiveGroup(name)
+                if (patched) {
+                    // The patched group is the one the hero reads
+                    // from, so update it right away; otherwise the
+                    // 1 s ticker picks the change up. A group row
+                    // has no protocol.
+                    lastCurrentNode = name
                     design.setCurrentNode(name)
                     design.setCurrentNodeType(
-                        if (tapped?.isGroup == true) null else tapped?.type
+                        if (tapped.isGroup) null else tapped.type
                     )
+                    design.refreshHomeNodes()
+                } else {
+                    design.showToast(DesignR.string.home_node_not_in_group, ToastDuration.Long)
                 }
-                design.refreshHomeNodes()
             }
         }
         design.onHomeGroupClick = { name ->
@@ -170,21 +186,46 @@ class MainActivity : BaseActivity<MainDesign>() {
                             design.setHomeColumns(uiStore.homeColumns)
                         }
                         MainDesign.Request.TestHomeGroup -> {
-                            val group = homeSelectedGroup
-                            if (clashRunning && group != null && !homeSpeedTesting) {
-                                homeSpeedTesting = true
-                                design.setHomeSpeedTesting(true)
-                                launch {
-                                    try {
-                                        withClash {
-                                            healthCheck(group)
+                            if (!homeSpeedTesting) {
+                                if (clashRunning) {
+                                    val group = homeSelectedGroup
+                                    if (group != null) {
+                                        homeSpeedTesting = true
+                                        design.setHomeSpeedTesting(true)
+                                        launch {
+                                            try {
+                                                withClash {
+                                                    healthCheck(group)
+                                                }
+                                            } catch (e: Exception) {
+                                                Log.w("bash-home", "healthCheck failed", e)
+                                            } finally {
+                                                homeSpeedTesting = false
+                                                design.setHomeSpeedTesting(false)
+                                                design.refreshHomeNodes()
+                                            }
                                         }
-                                    } catch (e: Exception) {
-                                        Log.w("bash-home", "healthCheck failed", e)
-                                    } finally {
-                                        homeSpeedTesting = false
-                                        design.setHomeSpeedTesting(false)
-                                        design.refreshHomeNodes()
+                                    }
+                                } else {
+                                    // FEATURE-HOME-OFFLINE-PROBE-3.0.3:
+                                    // the core is not running, so the
+                                    // url-test cannot run either. Probe
+                                    // the offline nodes directly (TCP
+                                    // connect to server:port) instead of
+                                    // leaving the button dead -- the boss
+                                    // wants to pick a node *before*
+                                    // starting the VPN.
+                                    homeSpeedTesting = true
+                                    design.setHomeSpeedTesting(true)
+                                    launch {
+                                        try {
+                                            design.probeOfflineNodes()
+                                        } catch (e: Exception) {
+                                            Log.w("bash-home", "offline probe failed", e)
+                                        } finally {
+                                            homeSpeedTesting = false
+                                            design.setHomeSpeedTesting(false)
+                                        }
                                     }
                                 }
                             }
@@ -215,6 +256,11 @@ class MainActivity : BaseActivity<MainDesign>() {
         // VPN was restarted. Node selection itself (patchSelector) was
         // not the failing part; the card was querying the wrong group.
         currentNodeGroup = null
+        // FEATURE-HOME-SELECT-3.0.3: same for the row highlight --
+        // refreshHomeNodes marks the lastCurrentNode row, and a stale
+        // name from the old profile could match a new-profile node
+        // for one tick.
+        lastCurrentNode = null
         // FEATURE-CURNODE-CACHE END
         setClashRunning(clashRunning)
 
@@ -253,18 +299,21 @@ class MainActivity : BaseActivity<MainDesign>() {
         refreshExitIpIfNeeded(node)
     }
 
-    // FEATURE-HOME-REDESIGN-3.0: live home groups. Only the three
-    // names in HOME_GROUP_NAMES that really exist in the config get
-    // chips; the default is the first Selector among them (the same
-    // rule resolveCurrentNode uses), else the first one present.
-    // A missing group is simply not drawn -- no crash, no placeholder.
-    // A group the user already picked survives a re-fetch (rotation,
+    // FEATURE-HOME-REDESIGN-3.0: live home groups. Chips are every
+    // proxy group in the config; the default is the effective group
+    // (GLOBAL in global mode, first Selector in rule mode -- the same
+    // rule resolveCurrentNode uses), else the first one present. A
+    // group the user already picked survives a re-fetch (rotation,
     // profile reload); only a group that no longer exists falls back
     // to the default.
+    // FEATURE-HOME-SELECT-3.0.3: the old hardcoded three names
+    // (Oracle / 自动选择 / 故障转移) only fit the myvps subscription,
+    // so any other subscription fell back to a url-test group whose
+    // rows could never be tapped.
     private suspend fun MainDesign.loadHomeLive() {
         val names = withClash {
             queryProxyGroupNames(false)
-        }.filter { it in HOME_GROUP_NAMES }
+        }
         homeGroupNames = names
         if (names.isEmpty()) {
             homeSelectedGroup = null
@@ -273,20 +322,52 @@ class MainActivity : BaseActivity<MainDesign>() {
             setHomeNodes(emptyList())
             return
         }
-        var defaultGroup: String? = null
-        for (name in names) {
-            val group = withClash {
-                queryProxyGroup(name, ProxySort.Default)
-            }
-            if (group.type == "Selector") {
-                defaultGroup = name
-                break
-            }
+        val effective = withClash {
+            effectiveGroupName()
         }
         homeSelectedGroup = homeSelectedGroup?.takeIf { it in names }
-            ?: (defaultGroup ?: names.first())
+            ?: (effective ?: names.first())
         setHomeGroups(names, homeSelectedGroup)
         refreshHomeNodes()
+    }
+
+    // FEATURE-HOME-SELECT-3.0.3: the group the hero reads from --
+    // GLOBAL in global mode, first Selector otherwise. Shared by
+    // loadHomeLive (default chip) and patchEffectiveGroup (tap
+    // target); resolveCurrentNode uses the same rule.
+    private suspend fun IClashManager.effectiveGroupName(): String? {
+        return when (queryTunnelState().mode) {
+            TunnelState.Mode.Global -> "GLOBAL"
+            TunnelState.Mode.Direct -> null
+            else -> currentNodeGroup?.takeIf {
+                queryProxyGroup(it, ProxySort.Default).type == "Selector"
+            } ?: firstSelectorGroup()
+        }
+    }
+
+    private suspend fun IClashManager.firstSelectorGroup(): String? {
+        for (name in queryProxyGroupNames(false)) {
+            if (name == "GLOBAL")
+                continue
+            if (queryProxyGroup(name, ProxySort.Default).type == "Selector") {
+                currentNodeGroup = name
+                return name
+            }
+        }
+        return null
+    }
+
+    // FEATURE-HOME-SELECT-3.0.3: patch the tapped node into the
+    // effective group. Returns false when there is no effective group
+    // (direct mode, or a config without any Selector) or the group
+    // does not contain the node.
+    private suspend fun patchEffectiveGroup(name: String): Boolean {
+        return withClash {
+            val target = effectiveGroupName() ?: return@withClash false
+            val group = queryProxyGroup(target, ProxySort.Default)
+            if (group.proxies.none { it.name == name }) return@withClash false
+            patchSelector(target, name)
+        }
     }
 
     // FEATURE-HOME-REDESIGN-3.0: re-query the selected home group and
@@ -302,7 +383,6 @@ class MainActivity : BaseActivity<MainDesign>() {
         val group = withClash {
             queryProxyGroup(groupName, uiStore.proxySort)
         }
-        val selectable = group.type == "Selector"
         val items = group.proxies
             .filter { !it.name.startsWith("📊") && !it.name.startsWith("📈") }
             .map {
@@ -310,11 +390,21 @@ class MainActivity : BaseActivity<MainDesign>() {
                     name = it.name,
                     type = it.type,
                     delayText = delayTextOf(it),
-                    selected = it.name == group.now,
-                    // Same rule as ProxyActivity: only a Selector
-                    // group's rows are clickable. A url-test / fallback
-                    // group's rows show delays but never switch.
-                    clickable = selectable,
+                    // FEATURE-HOME-SELECT-3.0.3: the highlight marks
+                    // the node actually in use (the hero's node), not
+                    // the viewed group's own `now` -- in global mode
+                    // those differ (GLOBAL's now vs a url-test
+                    // group's auto-pick).
+                    selected = it.name == lastCurrentNode,
+                    // FEATURE-HOME-SELECT-3.0.3: every running row is
+                    // a tap-to-switch picker. The tap patches the
+                    // *effective* group (GLOBAL / first Selector),
+                    // not the group being viewed, so the viewed
+                    // group's type no longer gates clickability -- a
+                    // url-test group's rows used to be dead even
+                    // though they are the list the boss actually
+                    // reads delays from.
+                    clickable = true,
                     isGroup = it.isGroup,
                 )
             }
@@ -341,29 +431,40 @@ class MainActivity : BaseActivity<MainDesign>() {
         setHomeNodes(items)
     }
 
+    // FEATURE-HOME-OFFLINE-PROBE-3.0.3: server:port per offline node
+    // (name -> host to port), filled by loadOfflineNodes from the same
+    // disk parse. The stopped-state probe dials these directly.
+    private var offlineEndpoints: Map<String, Pair<String, Int>> = emptyMap()
+
     private suspend fun loadOfflineNodes(): List<HomeNodeItem> {
         val uuid = withProfile { queryActive()?.uuid } ?: return emptyList()
         return withContext(Dispatchers.IO) {
             val seen = LinkedHashSet<String>()
             val items = ArrayList<HomeNodeItem>()
-            fun offer(name: String, type: String) {
-                if (name.isNotBlank() && seen.add(name)) {
+            val endpoints = HashMap<String, Pair<String, Int>>()
+            fun offer(proxy: OfflineProxy) {
+                if (proxy.name.isNotBlank() && seen.add(proxy.name)) {
                     items.add(
                         HomeNodeItem(
-                            name = name,
-                            type = type,
+                            name = proxy.name,
+                            type = proxy.type,
                             delayText = "—",
-                            selected = name == lastCurrentNode,
+                            selected = proxy.name == lastCurrentNode,
                             clickable = false,
                         )
                     )
+                    val server = proxy.server
+                    val port = proxy.port
+                    if (!server.isNullOrBlank() && port != null) {
+                        endpoints[proxy.name] = server to port
+                    }
                 }
             }
             val dir = importedDir.resolve(uuid.toString())
             val config = dir.resolve("config.yaml")
             if (config.exists()) {
                 runCatching { parseDiskProxies(config.readLines()) }
-                    .getOrNull()?.forEach { offer(it.first, it.second) }
+                    .getOrNull()?.forEach { offer(it) }
             }
             val providersDir = dir.resolve("providers")
             if (providersDir.exists()) {
@@ -375,10 +476,57 @@ class MainActivity : BaseActivity<MainDesign>() {
                     ?.sortedBy { it.name }
                     ?.forEach { file ->
                         runCatching { parseDiskProxies(file.readLines()) }
-                            .getOrNull()?.forEach { offer(it.first, it.second) }
+                            .getOrNull()?.forEach { offer(it) }
                     }
             }
+            offlineEndpoints = endpoints
             items
+        }
+    }
+
+    // FEATURE-HOME-OFFLINE-PROBE-3.0.3: direct reachability probe for
+    // the stopped-state list. No core, no VPN: a plain TCP connect to
+    // each node's server:port (3 s timeout, 16 at a time). The number
+    // is the direct-path RTT, not the full proxy delay -- it answers
+    // "is this node alive and roughly how far", which is what picking
+    // a node before starting needs. -1 means connect failed / timeout.
+    private suspend fun MainDesign.probeOfflineNodes() {
+        val endpoints = offlineEndpoints.toMap()
+        if (endpoints.isEmpty() || lastHomeItems.isEmpty()) return
+        val results = withContext(Dispatchers.IO) {
+            lastHomeItems.chunked(16).flatMap { chunk ->
+                chunk.map { item ->
+                    async {
+                        val ep = endpoints[item.name]
+                        val ms = if (ep == null) null else probeTcp(ep.first, ep.second)
+                        item.name to ms
+                    }
+                }.awaitAll()
+            }.toMap()
+        }
+        val updated = lastHomeItems.map { item ->
+            val ms = results[item.name]
+            if (ms == null) item
+            else item.copy(delayText = if (ms < 0) "-1" else "${ms}ms")
+        }
+        // Only apply while still stopped: if the user started the VPN
+        // mid-probe, fetch() already rebuilt the live list and this
+        // stale offline snapshot must not clobber it.
+        if (updated != lastHomeItems && !clashRunning) {
+            lastHomeItems = updated
+            setHomeNodes(updated)
+        }
+    }
+
+    private fun probeTcp(host: String, port: Int): Int {
+        return try {
+            val start = SystemClock.elapsedRealtime()
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress(host, port), 3000)
+            }
+            (SystemClock.elapsedRealtime() - start).toInt().coerceAtLeast(1)
+        } catch (e: Exception) {
+            -1
         }
     }
 
@@ -388,16 +536,31 @@ class MainActivity : BaseActivity<MainDesign>() {
     // (`- name:` followed by an indented `type:`) and flow style
     // (`- {name: X, type: vless, ...}`). Anything outside the
     // `proxies:` section (notably `proxy-groups:` names) is ignored.
-    private fun parseDiskProxies(lines: List<String>): List<Pair<String, String>> {
-        val values = ArrayList<Pair<String, String>>()
+    // FEATURE-HOME-OFFLINE-PROBE-3.0.3: one disk-parsed proxy, with
+    // its server:port for the stopped-state direct probe.
+    private data class OfflineProxy(
+        val name: String,
+        val type: String,
+        val server: String?,
+        val port: Int?,
+    )
+
+    private fun parseDiskProxies(lines: List<String>): List<OfflineProxy> {
+        val values = ArrayList<OfflineProxy>()
         var section = ""
         var current: String? = null
         var currentType = ""
+        var currentServer: String? = null
+        var currentPort: Int? = null
         fun flush() {
             val name = current
-            if (name != null) values.add(name to currentType)
+            if (name != null) {
+                values.add(OfflineProxy(name, currentType, currentServer, currentPort))
+            }
             current = null
             currentType = ""
+            currentServer = null
+            currentPort = null
         }
         for (raw in lines) {
             if (raw.isBlank()) continue
@@ -423,10 +586,18 @@ class MainActivity : BaseActivity<MainDesign>() {
                 flush()
                 val name = extractFlowField(trimmed, "name:")
                 val type = extractFlowField(trimmed, "type:") ?: ""
-                if (name != null) values.add(name to type)
+                val server = extractFlowField(trimmed, "server:")
+                val port = extractFlowField(trimmed, "port:")?.toIntOrNull()
+                if (name != null) values.add(OfflineProxy(name, type, server, port))
             } else if (current != null && trimmed.startsWith("type:")) {
                 currentType = trimmed.removePrefix("type:").trim()
                     .substringBefore("#").trim()
+            } else if (current != null && trimmed.startsWith("server:")) {
+                currentServer = trimmed.removePrefix("server:").trim()
+                    .substringBefore("#").trim().trim('"', '\'').trim().ifBlank { null }
+            } else if (current != null && trimmed.startsWith("port:")) {
+                currentPort = trimmed.removePrefix("port:").trim()
+                    .substringBefore("#").trim().toIntOrNull()
             }
         }
         flush()
@@ -742,12 +913,5 @@ class MainActivity : BaseActivity<MainDesign>() {
             .build()
 
         ShortcutManagerCompat.setDynamicShortcuts(this, listOf(toggle, start, stop))
-    }
-
-    companion object {
-        // FEATURE-HOME-REDESIGN-3.0: the only groups that get home
-        // chips, in config order. A name here that does not exist in
-        // the config is simply not drawn.
-        private val HOME_GROUP_NAMES = setOf("Oracle", "自动选择", "故障转移")
     }
 }

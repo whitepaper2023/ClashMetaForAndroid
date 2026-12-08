@@ -27,9 +27,10 @@ data class HomeNodeItem(
     val type: String,
     val delayText: String,
     val selected: Boolean,
-    // False for rows of a non-Selector group (same rule as
-    // ProxyActivity: only a Selector group's rows are clickable) and
-    // for every row while stopped / offline.
+    // FEATURE-HOME-SELECT-3.0.3: true for every row while the core is
+    // running -- a tap patches the effective group, so the viewed
+    // group's type no longer gates it. False for every row while
+    // stopped / offline (switching needs the core).
     val clickable: Boolean,
     // True for nested-group rows. Their type is "Selector", which is
     // not a protocol: MainActivity hides the hero protocol when the
