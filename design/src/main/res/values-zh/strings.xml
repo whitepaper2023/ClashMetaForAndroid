@@ -367,5 +367,6 @@
     <string name="proxy_node_list_count">节点列表（%1$d）</string>
     <string name="profile_active_chip">当前使用</string>
     <string name="home_mode_needs_running">请先开启代理，再切换模式</string>
+    <string name="home_node_not_in_group">该节点不在当前生效的分组里，无法从这里切换</string>
     <!-- FEATURE-HOME-REDESIGN-3.0 END -->
 </resources>
