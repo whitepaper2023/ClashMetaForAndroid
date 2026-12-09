@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FEATURE-APPNODE-PRIORITY: "兜底" (LOW) tag background. Same 4dp
+     pill as the green blocked_system_tag, but muted grey (#1A5F6368 =
+     @color/color_bash_muted at 10% alpha) so a fallback row reads as
+     quieter than a 优先 row at a glance. Text colour is
+     @color/color_bash_muted on the tag itself. -->
+<shape
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="4dp" />
+    <solid android:color="#1A5F6368" />
+</shape>

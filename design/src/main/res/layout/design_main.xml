@@ -405,8 +405,11 @@
             </FrameLayout>
 
             <!-- Bottom 2x3 grid, 68dp each, icon 20dp, text 15sp.
-                 Order is fixed: blocked apps, domain nodes, app nodes /
-                 proxy, profiles, settings. -->
+                 Order is fixed: blocked apps, app nodes, domain nodes /
+                 proxy, profiles, settings. App nodes sit right after
+                 blocked apps since FEATURE-APPNODE-PRIORITY (Boss
+                 2026-12-09): the grid order mirrors the rule order
+                 (block REJECT > HIGH app node > domain). -->
             <LinearLayout
                 android:id="@+id/bottom_grid"
                 android:layout_width="match_parent"
@@ -466,43 +469,6 @@
                         <com.google.android.material.card.MaterialCardView
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
-                            android:onClick="@{() -> self.request(Request.OpenDomainNodes)}"
-                            app:cardBackgroundColor="?attr/colorSurface"
-                            app:cardCornerRadius="12dp"
-                            app:cardElevation="1dp">
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:gravity="center"
-                                android:orientation="vertical">
-
-                                <ImageView
-                                    android:layout_width="@dimen/home_bottom_icon_size"
-                                    android:layout_height="@dimen/home_bottom_icon_size"
-                                    android:src="@drawable/ic_baseline_dns"
-                                    android:tint="@color/color_bash_secondary" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="4dp"
-                                    android:text="@string/domain_node_title"
-                                    android:textColor="@color/color_bash_secondary"
-                                    android:textSize="15sp" />
-                            </LinearLayout>
-                        </com.google.android.material.card.MaterialCardView>
-                    </FrameLayout>
-
-                    <FrameLayout
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_marginStart="2dp"
-                        android:layout_weight="1">
-
-                        <com.google.android.material.card.MaterialCardView
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
                             android:onClick="@{() -> self.request(Request.OpenAppNodes)}"
                             app:cardBackgroundColor="?attr/colorSurface"
                             app:cardCornerRadius="12dp"
@@ -525,6 +491,43 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="4dp"
                                     android:text="@string/home_app_nodes"
+                                    android:textColor="@color/color_bash_secondary"
+                                    android:textSize="15sp" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+                    </FrameLayout>
+
+                    <FrameLayout
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="2dp"
+                        android:layout_weight="1">
+
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:onClick="@{() -> self.request(Request.OpenDomainNodes)}"
+                            app:cardBackgroundColor="?attr/colorSurface"
+                            app:cardCornerRadius="12dp"
+                            app:cardElevation="1dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:gravity="center"
+                                android:orientation="vertical">
+
+                                <ImageView
+                                    android:layout_width="@dimen/home_bottom_icon_size"
+                                    android:layout_height="@dimen/home_bottom_icon_size"
+                                    android:src="@drawable/ic_baseline_dns"
+                                    android:tint="@color/color_bash_secondary" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:text="@string/domain_node_title"
                                     android:textColor="@color/color_bash_secondary"
                                     android:textSize="15sp" />
                             </LinearLayout>

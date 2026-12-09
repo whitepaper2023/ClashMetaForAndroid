@@ -10,6 +10,7 @@ import com.github.kr328.clash.service.data.SelectionDao
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.store.PastedProxyEntry
 import com.github.kr328.clash.service.store.DomainRule
+import com.github.kr328.clash.service.store.parseAppNodeLowPriorityForProfile
 import com.github.kr328.clash.service.store.parseAppNodeRulesForProfile
 import com.github.kr328.clash.service.store.parseDomainNodeRulesForProfile
 import com.github.kr328.clash.service.store.parsePastedProxies
@@ -86,8 +87,13 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
     // (FEATURE-2 extends this same staging path. Since
     // FEATURE-APPNODE-FALLBACK, per-app node rules are NOT appended
     // after the FEATURE-1 REJECT lines any more: REJECT stays at the
-    // very top, node rules go just before MATCH/FINAL, so subscription
-    // rules win and a designated node is only the fallback.)
+    // very top. Since FEATURE-APPNODE-PRIORITY (Boss 2026-12-09), the
+    // rules split in two: HIGH rules (the default) go just after the
+    // last REJECT rule, before the domain rules, so the designated
+    // node beats domain and subscription rules; LOW rules (browsers,
+    // 兜底) keep the old fallback position just before MATCH/FINAL,
+    // so domain rules match first and a designated node only catches
+    // what nothing else matched.)
     // Self-check note: BlockedAppsActivity calls sendOverrideChanged() on
     // leaving the page; this module listens for ACTION_OVERRIDE_CHANGED and
     // its select branch returns null for it, so `changed` is null and the
@@ -101,6 +107,9 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
         // FEATURE-2D: per-app node rules ride the same staging copy,
         // but only this profile's own rules -- never another profile's.
         val appNodeRules = parseAppNodeRulesForProfile(store.appNodeRules, uuid)
+        // FEATURE-APPNODE-PRIORITY: this profile's LOW-priority apps
+        // (browsers, 兜底); every other rule is HIGH by default.
+        val appNodeLowPriority = parseAppNodeLowPriorityForProfile(store.appNodeLowPriority, uuid)
         // FEATURE-DOMAINNODE: this profile's domain rules only.
         val domainNodeRules = parseDomainNodeRulesForProfile(store.domainNodeRules, uuid)
         // FEATURE-PASTE: pasted nodes ride the same staging copy, so
@@ -139,16 +148,24 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
         val safeAppNodeRules = filterAppNodeRulesToKnownTargets(
             stagingTmp.resolve("config.yaml"), appNodeRules
         )
+        // FEATURE-APPNODE-PRIORITY: split the surviving rules by
+        // priority. The split happens AFTER the known-target filter,
+        // so a stale HIGH/LOW rule is dropped once, here, and can
+        // never reach either injector.
+        val safeHighAppNodeRules = safeAppNodeRules.filterKeys { it !in appNodeLowPriority }
+        val safeLowAppNodeRules = safeAppNodeRules.filterKeys { it in appNodeLowPriority }
 
         // FEATURE-APPNODE-FALLBACK BEGIN: blocked REJECT lines stay at
-        // the very top (they must win over everything), but per-app node
-        // rules are no longer prepended with them. They are inserted
-        // just before MATCH/FINAL (or at the end of the rules section
-        // when there is no terminal rule), so every subscription rule
-        // (DOMAIN/GEOIP DIRECT, specific proxy rules, ...) matches
-        // first and the designated node only catches what nothing else
-        // matched. Without this, a designated node swallowed domestic
-        // DIRECT rules too, because PROCESS-NAME was first.
+        // the very top (they must win over everything). LOW per-app
+        // node rules are inserted just before MATCH/FINAL (or at the
+        // end of the rules section when there is no terminal rule),
+        // so every subscription rule (DOMAIN/GEOIP DIRECT, specific
+        // proxy rules, ...) matches first and the designated node
+        // only catches what nothing else matched. HIGH rules are
+        // inserted by the FEATURE-APPNODE-PRIORITY block below,
+        // right after the last REJECT rule and before the domain
+        // rules. Without the split, a designated node swallowed
+        // domestic DIRECT rules too, because PROCESS-NAME was first.
         injectFeatureRules(
             stagingTmp.resolve("config.yaml"),
             buildBlockRuleLines(blocked)
@@ -157,11 +174,12 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
         // REJECT rule in the rules section (app block REJECT lines just
         // injected count too, but subscription ad REJECT rules sit
         // later, so they are the ones that set the position). Final
-        // order: block REJECT > subscription REJECT (ads) > domain
-        // rules > remaining subscription rules (including the .cn and
-        // GEOIP,CN DIRECT rules near MATCH, which domain rules beat)
-        // > per-app node rules > MATCH. Stale targets are filtered
-        // the same way as appNodeRules (see FEATURE-2D).
+        // order: block REJECT > subscription REJECT (ads) > HIGH
+        // per-app node rules > domain rules > remaining subscription
+        // rules (including the .cn and GEOIP,CN DIRECT rules near
+        // MATCH, which domain rules beat) > LOW per-app node rules >
+        // MATCH. Stale targets are filtered the same way as
+        // appNodeRules (see FEATURE-2D).
         val domainMap = LinkedHashMap<String, String>()
         for (rule in domainNodeRules)
             domainMap["${rule.type}|${rule.pattern}"] = rule.target
@@ -172,14 +190,29 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
             val sep = key.indexOf('|')
             DomainRule(key.substring(0, sep), key.substring(sep + 1), target)
         }
-        injectDomainNodeRulesAfterReject(
+        injectRulesAfterReject(
             stagingTmp.resolve("config.yaml"),
             buildDomainNodeRuleLines(safeDomainRules)
         )
         // FEATURE-DOMAINNODE END
+        // FEATURE-APPNODE-PRIORITY BEGIN: HIGH per-app node rules go
+        // right after the last REJECT rule. The anchor is the last
+        // REJECT, which neither the domain lines just injected nor
+        // these lines move (neither contains a REJECT field), so
+        // inserting here lands HIGH between the REJECT block and the
+        // domain rules -- exactly the position Boss ordered ("放在拉黑
+        // 后面", with REJECT still above everything, ads included).
+        // The shared after-REJECT injector handles block-style,
+        // flow-style and missing-rules configs the same way the
+        // domain injector does.
+        injectRulesAfterReject(
+            stagingTmp.resolve("config.yaml"),
+            buildAppNodeRuleLines(safeHighAppNodeRules)
+        )
+        // FEATURE-APPNODE-PRIORITY END
         injectAppNodeRulesBeforeMatch(
             stagingTmp.resolve("config.yaml"),
-            buildAppNodeRuleLines(safeAppNodeRules)
+            buildAppNodeRuleLines(safeLowAppNodeRules)
         )
         // FEATURE-APPNODE-FALLBACK END
 
@@ -196,10 +229,11 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
     }
 
     // FEATURE-1: REJECT rule lines for blocked apps. Order matters:
-    // these lines are always placed BEFORE any FEATURE-2 per-app node rule
-    // (at the very top, while node rules now sit just before MATCH),
-    // so a blocked app is REJECTed even if it also has a node rule (mihomo
-    // matches rules in order, first match wins).
+    // these lines are always placed BEFORE any FEATURE-2 per-app node
+    // rule (at the very top; HIGH node rules sit after the last
+    // REJECT, LOW node rules just before MATCH), so a blocked app is
+    // REJECTed even if it also has a node rule (mihomo matches rules
+    // in order, first match wins).
     private fun buildBlockRuleLines(blocked: Set<String>): List<String> {
         return blocked.sorted().map { "- PROCESS-NAME,$it,REJECT" }
     }
@@ -239,21 +273,29 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
             .map { "- ${it.type},${it.pattern},${it.target}" }
     }
 
-    // FEATURE-DOMAINNODE: insert domain rule lines immediately after
-    // the LAST REJECT rule in the rules section. That position is what
-    // makes both Lu decisions hold at once: every subscription REJECT
-    // rule (ads, trackers) stays above domain rules, while domain rules
+    // FEATURE-DOMAINNODE + FEATURE-APPNODE-PRIORITY: insert rule
+    // lines immediately after the LAST REJECT rule in the rules
+    // section. Shared by the domain injector and the HIGH per-app
+    // node injector: both need the same anchor, and sharing it means
+    // the two insertions compose -- each one lands right after the
+    // last REJECT (neither kind of line contains a REJECT field, so
+    // the anchor never moves), and whichever runs second lands
+    // before the first one's lines. Call order in resolveLoadDir is
+    // domain first, HIGH second, so the final order is REJECT >
+    // HIGH per-app node > domain. That position is what makes both
+    // Boss decisions hold at once: every subscription REJECT rule
+    // (ads, trackers) stays above domain rules, while domain rules
     // stay above the .cn/GEOIP,CN DIRECT rules that sit near MATCH.
     // Rules before the ad REJECT block (specific subscription rules)
     // still win over domain rules -- that is the documented, accepted
     // consequence of "ads REJECT above domain", not a bug: only the
     // general DIRECT rules near the end are beaten by domain rules.
     // Indent matching follows injectFeatureRules (FEATURE-2B).
-    private fun injectDomainNodeRulesAfterReject(configFile: File, ruleLines: List<String>) {
+    private fun injectRulesAfterReject(configFile: File, ruleLines: List<String>) {
         if (ruleLines.isEmpty())
             return
         if (!configFile.exists()) {
-            Log.w("config.yaml missing, domain node rules not applied")
+            Log.w("config.yaml missing, after-REJECT rules not applied")
             return
         }
 
@@ -310,7 +352,7 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
             val open = line.indexOf('[')
             val close = line.indexOf(']', open)
             if (open < 0 || close < 0) {
-                Log.w("Unsupported rules format, domain node rules not applied")
+                Log.w("Unsupported rules format, after-REJECT rules not applied")
                 return
             }
             val items = ruleLines.joinToString(", ") { "\"${it.removePrefix("- ")}\"" }
@@ -339,7 +381,7 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
             lines.addAll(ruleLines)
             configFile.writeText(lines.joinToString("\n") + "\n")
         } else {
-            Log.w("Unsupported rules format, domain node rules not applied")
+            Log.w("Unsupported rules format, after-REJECT rules not applied")
         }
     }
     // FEATURE-DOMAINNODE END

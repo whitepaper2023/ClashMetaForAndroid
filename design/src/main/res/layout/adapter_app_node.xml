@@ -95,6 +95,27 @@
                 android:textSize="13sp" />
             <!-- FEATURE-HOME-REDESIGN-3.0 END -->
 
+            <!-- FEATURE-APPNODE-PRIORITY BEGIN: priority pill, shown
+                 only when this app has a node (and is not blocked: a
+                 blocked app's node rule never fires, so its priority
+                 is meaningless). Tapping it flips 优先/兜底. Text,
+                 background, colour, weight and visibility are all set
+                 in AppNodeAdapter on every bind, so recycled rows can
+                 never leak the other state's style. -->
+            <TextView
+                android:id="@+id/priority_view"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/item_text_margin"
+                android:paddingBottom="1dp"
+                android:paddingEnd="6dp"
+                android:paddingStart="6dp"
+                android:paddingTop="1dp"
+                android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
+                android:textSize="13sp"
+                android:visibility="gone" />
+            <!-- FEATURE-APPNODE-PRIORITY END -->
+
             <!-- FEATURE-SYSTEM-MARK: same marker as the blocklist rows,
                  so the system-apps toggle's effect is visible per row. -->
             <!-- FEATURE-HOME-REDESIGN-3.0 BEGIN: system tag restyled to

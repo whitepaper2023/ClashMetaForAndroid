@@ -139,6 +139,11 @@ data class BackupProfile(
 data class BackupSettings(
     val blockedPackages: Set<String>,
     val appNodeRules: Set<String>,
+    // FEATURE-APPNODE-PRIORITY: the LOW (兜底) app set rides the
+    // backup with appNodeRules (same APP_NODES import item, same
+    // uuid remap on import); without it a restore would silently
+    // turn every browser back to 优先.
+    val appNodeLowPriority: Set<String>,
     // FEATURE-DOMAINNODE: domain rules ride the backup like appNodeRules
     // (per-profile, uuid-remapped on import by the shared remap()).
     val domainNodeRules: Set<String>,
@@ -304,6 +309,7 @@ private fun BackupManifest.toJson(): JSONObject {
     val settingsJson = JSONObject()
     settingsJson.put("blockedPackages", settings.blockedPackages.toJsonArray())
     settingsJson.put("appNodeRules", settings.appNodeRules.toJsonArray())
+    settingsJson.put("appNodeLowPriority", settings.appNodeLowPriority.toJsonArray())
     settingsJson.put("domainNodeRules", settings.domainNodeRules.toJsonArray())
     settingsJson.put("proxyFilterRules", settings.proxyFilterRules.toJsonArray())
     settingsJson.put("pastedProxies", settings.pastedProxies.toJsonArray())
@@ -370,6 +376,9 @@ private fun parseBackupManifest(json: JSONObject): BackupManifest {
     val settings = BackupSettings(
         blockedPackages = s.optJSONArray("blockedPackages")?.toStringSet() ?: emptySet(),
         appNodeRules = s.optJSONArray("appNodeRules")?.toStringSet() ?: emptySet(),
+        // FEATURE-APPNODE-PRIORITY: absent in old backups -> empty,
+        // i.e. every restored rule is 优先, the current default.
+        appNodeLowPriority = s.optJSONArray("appNodeLowPriority")?.toStringSet() ?: emptySet(),
         domainNodeRules = s.optJSONArray("domainNodeRules")?.toStringSet() ?: emptySet(),
         proxyFilterRules = s.optJSONArray("proxyFilterRules")?.toStringSet() ?: emptySet(),
         pastedProxies = s.optJSONArray("pastedProxies")?.toStringSet() ?: emptySet(),
@@ -443,6 +452,7 @@ suspend fun exportBackup(context: Context, out: OutputStream, password: String):
             settings = BackupSettings(
                 blockedPackages = service.blockedPackages,
                 appNodeRules = service.appNodeRules,
+                appNodeLowPriority = service.appNodeLowPriority,
                 domainNodeRules = service.domainNodeRules,
                 proxyFilterRules = service.proxyFilterRules,
                 pastedProxies = service.pastedProxies,
@@ -693,6 +703,11 @@ suspend fun importBackup(context: Context, preview: BackupPreview, selection: Ba
         service.blockedPackages = service.blockedPackages + s.blockedPackages
     if (BackupSettingsItem.APP_NODES in selection.settings)
         service.appNodeRules = service.appNodeRules + remap(s.appNodeRules)
+    // FEATURE-APPNODE-PRIORITY: the LOW set is restored with the
+    // rules, under the same APP_NODES checkbox; remap() maps the
+    // "<uuid>=<pkg>" entries the same way (UUID prefix remap).
+    if (BackupSettingsItem.APP_NODES in selection.settings)
+        service.appNodeLowPriority = service.appNodeLowPriority + remap(s.appNodeLowPriority)
     if (BackupSettingsItem.DOMAIN_NODES in selection.settings)
         service.domainNodeRules = service.domainNodeRules + remap(s.domainNodeRules)
     if (BackupSettingsItem.PROXY_FILTER in selection.settings)

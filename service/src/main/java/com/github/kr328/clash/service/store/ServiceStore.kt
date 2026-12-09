@@ -52,6 +52,24 @@ class ServiceStore(context: Context) {
         key = "app_node_rules",
         defaultValue = emptySet()
     )
+    // FEATURE-APPNODE-PRIORITY BEGIN: per-app priority of the
+    // designated node. Stored as raw strings "<profileUuid>=<package>"
+    // (one entry per app that stays at the old fallback position,
+    // i.e. just before MATCH). Apps NOT in this set are HIGH: their
+    // PROCESS-NAME rule is inserted right after the last REJECT rule,
+    // before the domain rules, so the designated node beats domain
+    // rules and subscription rules (only REJECT still wins). Apps IN
+    // this set are LOW (兜底): domain rules match first, the designated
+    // node only catches what nothing else matched -- the old 2.11.49+
+    // behaviour, kept for browsers. Default is HIGH (Boss 2026-12-09:
+    // "将应用指定节点放在拉黑后面"); browsers are flipped to LOW by
+    // the user in the app-node page. The set is per profile, like
+    // appNodeRules, and rides the backup with it (BackupRestore).
+    var appNodeLowPriority by store.stringSet(
+        key = "app_node_low_priority",
+        defaultValue = emptySet()
+    )
+    // FEATURE-APPNODE-PRIORITY END
     // FEATURE-2 END
 
     // FEATURE-DOMAINNODE BEGIN: per-profile domain/keyword designated
@@ -63,12 +81,16 @@ class ServiceStore(context: Context) {
     // '|' separates the fields because a target may contain '='; a
     // target containing ',' is skipped at load time, as with
     // appNodeRules, because it cannot be expressed in a rule line.
-    // Priority (decided by Lu 2026-11-02): app block REJECT first,
-    // subscription REJECT rules (ads) second, domain rules third
-    // (inserted after the LAST subscription REJECT rule, so they still
-    // beat the .cn/GEOIP,CN DIRECT rules that sit near MATCH),
-    // remaining subscription rules fourth, per-app node rules as the
-    // fallback before MATCH, MATCH last. Within domain rules:
+    // Priority (decided by Lu 2026-11-02, changed by Boss 2026-12-09
+    // FEATURE-APPNODE-PRIORITY): app block REJECT first, subscription
+    // REJECT rules (ads) second, HIGH per-app node rules third
+    // (inserted after the LAST REJECT rule, so they still beat the
+    // domain rules below), domain rules fourth (inserted after the
+    // LAST subscription REJECT rule, so they still beat the .cn/
+    // GEOIP,CN DIRECT rules that sit near MATCH), remaining
+    // subscription rules fifth, LOW per-app node rules as the fallback
+    // before MATCH (the old position, kept for browsers so domain
+    // rules match first), MATCH last. Within domain rules:
     // DOMAIN beats DOMAIN-SUFFIX beats DOMAIN-KEYWORD, and within one
     // type insertion order wins (first added wins).
     var domainNodeRules by store.stringSet(
@@ -208,6 +230,51 @@ fun encodeAppNodeRulesForProfile(
         .map { "$prefix${it.key}=${it.value}" }).toSet()
 }
 // FEATURE-2D END
+
+// FEATURE-APPNODE-PRIORITY BEGIN: the LOW-priority app set, per
+// profile. Format "<profileUuid>=<package>" (package names never
+// contain '=', so the split is safe). An entry only means something
+// while the same profile also has a node rule for that package; the
+// UI prunes orphan entries when it saves (rules.remove also removes
+// the priority entry, and the stale-target prune drops it too).
+fun parseAppNodeLowPriorityForProfile(raw: Set<String>, uuid: java.util.UUID): Set<String> {
+    val prefix = uuid.toString() + "="
+    val result = LinkedHashSet<String>()
+    for (entry in raw) {
+        if (!entry.startsWith(prefix))
+            continue
+        val pkg = entry.substring(prefix.length)
+        if (pkg.isNotBlank() && '=' !in pkg)
+            result.add(pkg)
+    }
+    return result
+}
+
+fun encodeAppNodeLowPriorityForProfile(
+    raw: Set<String>,
+    uuid: java.util.UUID,
+    pkgs: Set<String>,
+): Set<String> {
+    val prefix = uuid.toString() + "="
+    // Keep only well-formed entries of OTHER profiles; this profile's
+    // old entries are replaced below. Malformed entries (blank package
+    // or a second '=') are dropped here.
+    val kept = raw.filter { entry ->
+        if (entry.startsWith(prefix))
+            return@filter false
+        val sep = entry.indexOf('=')
+        if (sep <= 0)
+            return@filter false
+        if (runCatching { java.util.UUID.fromString(entry.substring(0, sep)) }.isFailure)
+            return@filter false
+        val pkg = entry.substring(sep + 1)
+        pkg.isNotBlank() && '=' !in pkg
+    }
+    return (kept + pkgs
+        .filter { it.isNotBlank() && '=' !in it }
+        .map { "$prefix$it" }).toSet()
+}
+// FEATURE-APPNODE-PRIORITY END
 
 // FEATURE-DOMAINNODE BEGIN: domain-node rules are stored PER PROFILE,
 // mirroring appNodeRules. Format: "<profileUuid>=<seq>|<TYPE>|<pattern>|<target>"

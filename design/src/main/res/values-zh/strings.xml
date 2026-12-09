@@ -12,6 +12,10 @@
          (NetworkSettingsDesign) uses app_node_packages too, so its title
          follows the same rename, which is consistent: it opens this page. -->
     <string name="app_node_packages">分应用节点</string>
+    <string name="app_node_priority_high">优先</string>
+    <string name="app_node_priority_low">兜底</string>
+    <string name="app_node_priority_set_high">已设为优先：指定节点优先于域名规则</string>
+    <string name="app_node_priority_set_low">已设为兜底：先按域名匹配</string>
     <string name="append_system_dns">追加系统 DNS</string>
     <string name="application_broken">应用损坏</string>
     <string name="auto_update">自动更新</string>

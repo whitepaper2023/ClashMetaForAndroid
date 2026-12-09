@@ -191,6 +191,12 @@
     <string name="app_node_not_specified">未指定</string>
     <string name="app_node_search_hint">搜索应用名或包名</string>
     <string name="app_node_blocked_first">已拉黑，拉黑优先</string>
+    <!-- FEATURE-APPNODE-PRIORITY BEGIN: per-app node priority -->
+    <string name="app_node_priority_high">Priority</string>
+    <string name="app_node_priority_low">Fallback</string>
+    <string name="app_node_priority_set_high">Priority: the designated node wins over domain rules</string>
+    <string name="app_node_priority_set_low">Fallback: domain rules match first</string>
+    <!-- FEATURE-APPNODE-PRIORITY END -->
     <!-- FEATURE-2 END -->
     <!-- FEATURE-DOMAINNODE BEGIN: domain/keyword designated node page.
          Only the default locale carries these strings; other locales

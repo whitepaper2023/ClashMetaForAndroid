@@ -33,6 +33,10 @@ class AppNodeDesign(
     sealed class Request {
         data class Pick(val packageName: String) : Request()
 
+        // FEATURE-APPNODE-PRIORITY: tap the priority pill on a row
+        // to flip that app between 优先 (HIGH) and 兜底 (LOW).
+        data class TogglePriority(val packageName: String) : Request()
+
         // FEATURE-SYSTEM-MARK: system-apps toggle from the ⋮ menu.
         data object ToggleSystemApps : Request()
     }
@@ -44,14 +48,18 @@ class AppNodeDesign(
         AppNodeMenu(context, binding.menuView, uiStore, requests)
     }
 
-    private val adapter = AppNodeAdapter(context) { packageName ->
+    private val adapter = AppNodeAdapter(context, { packageName ->
         requests.trySend(Request.Pick(packageName))
-    }
+    }, { packageName ->
+        requests.trySend(Request.TogglePriority(packageName))
+    })
 
     // FEATURE-2C: full (unfiltered) data; the adapter only ever sees the
     // filtered view produced by applyFilter().
     private var allApps: List<AppInfo> = emptyList()
     private var allRules: Map<String, String> = emptyMap()
+    // FEATURE-APPNODE-PRIORITY: LOW (兜底) packages for this profile.
+    private var allLowPriority: Set<String> = emptySet()
     private var allBlocked: Set<String> = emptySet()
     private var query: String = ""
 
@@ -97,6 +105,9 @@ class AppNodeDesign(
 
         adapter.blockedNote = context.getString(R.string.app_node_blocked_first)
         adapter.unspecifiedText = context.getString(R.string.app_node_not_specified)
+        // FEATURE-APPNODE-PRIORITY: pill texts.
+        adapter.priorityHighText = context.getString(R.string.app_node_priority_high)
+        adapter.priorityLowText = context.getString(R.string.app_node_priority_low)
 
         // FEATURE-2C: the search bar lives inside the activity bar, so it
         // grows the bar by its measured height; push the list down by
@@ -139,14 +150,16 @@ class AppNodeDesign(
         }
         adapter.apps = filtered
         adapter.rules = allRules
+        adapter.lowPriority = allLowPriority
         adapter.blocked = allBlocked
         adapter.notifyDataSetChanged()
     }
 
-    suspend fun patchApps(apps: List<AppInfo>, rules: Map<String, String>, blocked: Set<String>) {
+    suspend fun patchApps(apps: List<AppInfo>, rules: Map<String, String>, lowPriority: Set<String>, blocked: Set<String>) {
         withContext(Dispatchers.Main) {
             allApps = apps
             allRules = rules
+            allLowPriority = lowPriority
             allBlocked = blocked
             applyFilter()
         }
